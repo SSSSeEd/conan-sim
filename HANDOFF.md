@@ -78,3 +78,7 @@
 - 1176組×30戦、seed 11、両席探索、デッキ別CPUは既定のまま。結果は共有フォルダ simulator/matchup-all49-2026-11-28.md、生データは data/roundrobin-2026-11-28/（all.jsonl、各組1戦の詳しい対戦ログ dlog.jsonl＝各デッキ48戦。デッキ別CPUを作るときの材料にする、SeEd 談）。
 - DECK_WR を49デッキで作り直した。青単探偵団は29位で上位15の外だが、SeEdの希望で DECK_ENV_EXTRA に残して環境デッキに入れる（11/28）。プリセットに「SeEd青白（WAEbfIhTM）」を追加。
 - 注意: クラウドの実行マシンは手番を終えて数分放置すると止まる（初回は35組で止まった）。長い総当たりは Bash の run_in_background か Monitor で見張りながら回す。rr.js は終わった組を飛ばして続きから再開できる。
+
+## 2026-11-30 追記: CPU開発の1周の回し方（CPULOG.md・tools/cycle.js）
+- CPU改良は「仮説 → 既定オフで実装 → 事前測定 → 回帰チェック → 本測定 → 採否」で1周ずつ回し、1周＝CPULOG.md の表に1行。手順は CPULOG.md の先頭。
+- `node tools/cycle.js pre +名前`（300戦、案が選ばれる頻度）／`check`（test.js＋同じCPU同士200戦が全組1勝1敗）／`run +名前 --log "仮説" "変更"`（seed 1・環境16・4000戦、結果JSONは bench-results/）。
