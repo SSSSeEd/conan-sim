@@ -35,3 +35,9 @@ table("週ごと（月曜はじまり、人が強くなったか）",x=>{const d
 table("相手デッキごと",x=>x.opp);
 table("自分のデッキごと",x=>x.me);
 table("先攻・後攻",x=>x.first?"先攻":"後攻");
+// CPUの弱点の候補: 人がよく勝てている相手デッキ＝CPUがうまく使えていないデッキ。5戦以上・人の勝率70%以上を出す（CPULOG.md のバックログへ）
+{const m=new Map();for(const x of rows){const t=m.get(x.opp)||{n:0,w:0};t.n++;t.w+=x.win;m.set(x.opp,t)}
+  const weak=[...m].filter(([,t])=>t.n>=5&&t.w/t.n>=0.7).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n);
+  console.log("\n## CPUの弱点の候補（人の勝率70%以上・5戦以上の相手デッキ。デッキ別CPUを作る候補としてバックログへ）");
+  if(!weak.length)console.log("（なし）");
+  for(const [k,t] of weak)console.log(`| ${k} のCPU（デッキ別CPU・使い方の見直し） | 人の対CPU戦績（seed_stats） | — | 中 | 未定 | 人の勝率 ${pct(t.w,t.n)}（${t.n}戦） |`)}
