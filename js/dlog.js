@@ -55,7 +55,7 @@ function dlLoad(){try{const a=JSON.parse(localStorage.getItem(DLOG_KEY)||"[]");r
 function dlSave(w,why){
   if(!G||!G.rec||!G.dlog||G.sim||window.SIM_FAST&&!window.SIM_SAVE)return;
   const g=G,r=g.rec;
-  const rec={v:1,start:r.start,end:r.end||new Date().toISOString(),names:[...r.names],cpu:[...r.cpu],decks:[...r.decks],deckLists:r.deckLists||[],first:r.first,
+  const rec={v:1,start:r.start,cpuVer:r.cpuVer,end:r.end||new Date().toISOString(),names:[...r.names],cpu:[...r.cpu],decks:[...r.decks],deckLists:r.deckLists||[],first:r.first,
     winner:w?w.idx:null,why:why||"",turns:g.turnNo,log:r.log.map(x=>[x[0],x[1]]),ev:g.dlog};
   const all=dlLoad().filter(x=>x.start!==rec.start);all.push(rec);while(all.length>DLOG_MAX)all.shift();
   for(;;){try{localStorage.setItem(DLOG_KEY,JSON.stringify(all));return}catch(e){if(all.length<=1)return;all.shift()}} // 容量が足りなければ古いものからさらに外す

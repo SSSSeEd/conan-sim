@@ -163,7 +163,7 @@ async function startGame(cfg){
   uiNewGame();
   G.first=cfg.first==="rand"?Math.floor(Math.random()*2):+cfg.first;
   G.rec={v:2,start:new Date().toISOString(),names:[...cfg.names],cpu:[!!cfg.cpu0,!!cfg.cpu],decks:cfg.decks.map(deckLabel),
-    deckLists:cfg.decks.map(deckToText),first:G.first,log:[],acts:[]};
+    deckLists:cfg.decks.map(deckToText),first:G.first,log:[],acts:[],cpuVer:typeof CPU_VER==="string"?CPU_VER:null};
   dlStart();
   G.turn=G.first;
   for(const p of G.P)p.level=caseLevel(p,p.idx===G.first);

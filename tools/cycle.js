@@ -1,7 +1,9 @@
 // CPU改良の1周を、いつも同じ条件で回す入口。測り方の中身は tools/bench.js（ペア比較・95%の幅）。ここは「条件の固定」と「記録の1行」だけ。
 // 手順の説明は CPULOG.md の先頭。
 //   node tools/cycle.js pre   +x [--deck 名前]   事前測定: 150組（300戦）。案がどれくらい選ばれるか（1戦あたりの回数）と暫定勝率を見る。数分
-//   node tools/cycle.js check                    回帰チェック: tools/test.js ＋ 同じCPU同士100組（200戦）がすべて1勝1敗になること。数分
+//   node tools/cycle.js check [--same [基準]]     回帰チェック: tools/test.js ＋ 同じCPU同士100組（200戦）がすべて1勝1敗になること。数分
+//                                                --same: 動きを変えない整理のとき。基準（既定 origin/main）のコードと今のコードで、同じ乱数の60戦の全ログが一致するか（tools/golden.js）
+//   node tools/cycle.js queue                    CPUQUEUE.txt の未実行の行を、check のあと上から順に run --log で回す（夜の定期実行用）
 //   node tools/cycle.js run   +x [--deck 名前] [--log "仮説" "変更"] [--note "メモ"]
 //                                                本測定: seed 1・環境16デッキ・2000組（4000戦）。--log を付けると CPULOG.md に1行足す。1戦0.4秒前後で20〜40分
 //                                                human-logs/ に人の詳しい対戦ログ（JSON）があれば、人間との一致度（既定CPU→新CPU）も測って行に入れる
@@ -16,9 +18,9 @@ const ROOT=path.resolve(__dirname,"..");
 const FIXED={seed:1,pairs:2000,decks:"env"};
 const HUMAN=path.join(ROOT,"human-logs"); // 人の詳しい対戦ログ（アプリの記録タブ → 詳しい対戦ログ → JSON保存）を置く場所 // 本測定の固定条件。変えたときは必ず CPULOG.md の条件欄に書く
 const [mode,...rest]=process.argv.slice(2);
-const opt={full:false,deck:null,log:null,note:""};const pos=[];
+const opt={full:false,deck:null,log:null,note:"",same:null};const pos=[];
 for(let i=0;i<rest.length;i++){const a=rest[i];
-  if(a==="--full")opt.full=true;else if(a==="--deck")opt.deck=rest[++i];else if(a==="--note")opt.note=rest[++i];
+  if(a==="--full")opt.full=true;else if(a==="--same")opt.same=rest[i+1]&&!rest[i+1].startsWith("--")?rest[++i]:"origin/main";else if(a==="--deck")opt.deck=rest[++i];else if(a==="--note")opt.note=rest[++i];
   else if(a==="--log"){opt.log=[rest[++i],rest[++i]]}else pos.push(a)}
 function bench(flag,pairs,{full,seed=FIXED.seed}={}){
   const args=[path.join(__dirname,"bench.js"),flag,String(pairs),"--seed",String(seed),"--decks",FIXED.decks];
@@ -38,6 +40,22 @@ function agree(flag){
   const s=r.stdout;if(r.status||s.indexOf("{")<0)return null;const j=JSON.parse(s.slice(s.indexOf("{"),s.indexOf("\n}")+2));
   return {all:j["全項目一致"],turns:j.turns,games:games.length}}
 function agreeBoth(flag){const b=agree("none");if(!b)return null;const a=agree(flag);return {b,a,text:`${b.all}→${a.all}（${b.games}戦${b.turns}手番）`}}
+// 回帰チェック。opt.same なら golden で整理前と全ログ一致も見る
+function check(){
+  const t=spawnSync("node",["tools/test.js","20"],{cwd:ROOT,stdio:"inherit"});
+  const {j,tail}=bench("none",100,{full:true});
+  const ok=j.splitPairs===j.pairs&&!j.errors&&!tail;
+  console.log(`同じCPU同士 ${j.games}戦: 1勝1敗の組 ${j.splitPairs}/${j.pairs}、エラー ${j.errors}、勝率 ${j.winA}%`);
+  let same=true;
+  if(opt.same){const os=require("os"),wt=fs.mkdtempSync(path.join(os.tmpdir(),"golden-")),ref=path.join(wt,"..",path.basename(wt)+".json");
+    try{spawnSync("git",["worktree","add","--detach",wt,opt.same],{cwd:ROOT,stdio:"ignore"});
+      const a=spawnSync("node",[path.join(wt,"tools/golden.js"),"60","save",ref],{cwd:wt,encoding:"utf8"});
+      if(a.status){console.log("基準 "+opt.same+" で golden を取れなかった");same=false}
+      else{const b=spawnSync("node",["tools/golden.js","60","check",ref],{cwd:ROOT,encoding:"utf8"});console.log(`整理前（${opt.same}）との全ログ比較: `+b.stdout.trim());same=b.status===0}}
+    finally{spawnSync("git",["worktree","remove","--force",wt],{cwd:ROOT,stdio:"ignore"});try{fs.unlinkSync(ref)}catch(e){}}}
+  const all=t.status===0&&ok&&same;
+  console.log(all?"回帰チェック: OK":"回帰チェック: NG（テストの失敗／同じCPU同士で1勝1敗でない組＝乱数のずれ／整理前と動きが違う、のどれか）");
+  return all}
 const pct=j=>`${j.winA}%（${j.ci95[0]}〜${j.ci95[1]}）`;
 function usage(){console.error("使い方: node tools/cycle.js pre|run +機能 [--deck 名前] / check （詳しくはこのファイルの先頭）");process.exit(1)}
 
@@ -51,12 +69,17 @@ if(mode==="pre"){
   if(!rows.length)console.log("  （差のある項目なし = 案がほとんど選ばれていない）");
   console.log("目安: 案が選ばれる回数が1戦あたり0.1回未満なら、4000戦でも勝率に出にくい。本実装の前に、案を出す条件や点数を見直す。");
 }else if(mode==="check"){
-  const t=spawnSync("node",["tools/test.js","20"],{cwd:ROOT,stdio:"inherit"});
-  const {j,tail}=bench("none",100,{full:true});
-  const ok=j.splitPairs===j.pairs&&!j.errors&&!tail;
-  console.log(`同じCPU同士 ${j.games}戦: 1勝1敗の組 ${j.splitPairs}/${j.pairs}、エラー ${j.errors}、勝率 ${j.winA}%`);
-  console.log(t.status===0&&ok?"回帰チェック: OK":"回帰チェック: NG（テストの失敗、または同じCPU同士で1勝1敗でない組がある = 乱数がずれている）");
-  process.exit(t.status===0&&ok?0:1);
+  process.exit(check()?0:1);
+}else if(mode==="queue"){
+  const qf=path.join(ROOT,"CPUQUEUE.txt");const lines=fs.readFileSync(qf,"utf8").split("\n");
+  const todo=lines.map((l,i)=>[l,i]).filter(([l])=>l.trim()&&!/^\s*(#|済)/.test(l));
+  if(!todo.length){console.log("待ち行列は空です");process.exit(0)}
+  if(!check()){console.log("回帰チェックが NG なので、待ち行列は回さない");process.exit(1)}
+  for(const [l,i] of todo){const [flag,hyp,chg,deck]=l.split("|").map(x=>x.trim());
+    console.log(`\n=== ${flag}（${hyp}）`);
+    const args=[__filename,"run",flag,"--log",hyp||"(仮説なし)",chg||"(変更なし)"];if(deck)args.push("--deck",deck.replace(/^--deck\s*/,""));
+    const r=spawnSync("node",args,{cwd:ROOT,stdio:"inherit"});
+    lines[i]=`済 ${new Date().toISOString().slice(0,10)}${r.status?"（失敗）":""} ${l}`;fs.writeFileSync(qf,lines.join("\n"))}
 }else if(mode==="agree"){
   if(!pos[0])usage();const g=agreeBoth(pos[0]);
   console.log(g?`人間との一致度（全項目一致、既定CPU→${pos[0]}）: ${g.text}`:"human-logs/ に人の詳しい対戦ログ（JSON）がありません");
