@@ -8,8 +8,10 @@
 //   combo, early6, mid, lose, def2, annoy）を削除し、定着したもの（sit2, tgt2, case2, act2, hint, assist系, hold9, rushb, ab2, fileplan）はスイッチを外して普通のコードにした。
 // 切り替えられるのは AI_SWITCH のスイッチだけ（守り・勝ち切りの発動条件。探索に構えを入れる段階で見直す）。
 //   既定はすべてオン。席ごとに切るときは cfg.aiOff[席] に名前を入れる（tools/bench.js の -名前）。新しい実験は AI_OFF0 に入れて既定オフで足す（bench の +名前）
-const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
 const AI_OFF0=[]; // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
+// kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
+//   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
 // ci2・ciAtk・deck（既定オン 11/25、青単探偵団の専用CPU）: ci2 は段階⑥（除去カットインを切る）。ciAtk は除去カットインで取れる相手にキャラへのアクションを仕掛ける。
 //   deck は js/deckcpu の手書き方針（今は青単探偵団だけ）。bench --deck 青単探偵団（各401〜501組で打ち切り）: +ci2 52.9%（51.2〜54.6）、+ci2,+ciAtk 53.7%（51.7〜55.8）、
 //   +ci2,+ciAtk,+deck 56.2%（53.8〜58.6、素の勝率 22.9%→35.4%）。対戦データから学んだ表（deckL）を足しても 56.7% で差は誤差の範囲だったので、11/26 に消した
