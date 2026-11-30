@@ -82,3 +82,4 @@
 ## 2026-11-30 追記: CPU開発の1周の回し方（CPULOG.md・tools/cycle.js）
 - CPU改良は「仮説 → 既定オフで実装 → 事前測定 → 回帰チェック → 本測定 → 採否」で1周ずつ回し、1周＝CPULOG.md の表に1行。手順は CPULOG.md の先頭。
 - `node tools/cycle.js pre +名前`（300戦、案が選ばれる頻度）／`check`（test.js＋同じCPU同士200戦が全組1勝1敗）／`run +名前 --log "仮説" "変更"`（seed 1・環境16・4000戦、結果JSONは bench-results/）。
+- 一致度: human-logs/ に人の詳しい対戦ログ（JSON）を置くと、run が既定→新CPUの一致度も測る（`agree +名前` で単独）。5周ごとに `review`（直近の採用をまとめて切って seed 2 で比較）。仮説の候補と打ち切り基準も CPULOG.md。
