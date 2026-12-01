@@ -34,7 +34,7 @@ DEF["0808"]={ // 風見裕也 B07080
       const [c]=await pickCards(p,"コスト: デッキの下に移す［警視庁］","",cs,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>lvOf(a)-lvOf(b))});if(!c)return false;
       sleepCost(x);toDeckBottom(c);await rmChar(p,()=>true);return true}}]};
 DEF["0703"]={ // 安室透＆榎本梓 B06084
-  enter:async(p,x)=>{if(!partnerIs(p,"黄"))return;const o=opp(p);log(`　${o.name} は手札を公開: ${o.hand.map(y=>C(y).nm).join("、")||"なし"}`);await rmChar(p,y=>y!==x&&lvLe(9)(y))},
+  enter:async(p,x)=>{if(!partnerIs(p,"黄"))return;const o=opp(p);for(const y of o.hand)y.kn=1;log(`　${o.name} は手札を公開: ${o.hand.map(y=>C(y).nm).join("、")||"なし"}`);await rmChar(p,y=>y!==x&&lvLe(9)(y))},
   abilities:[{label:"1枚引いて〚捜査1〛",turn1:true,partner:true,can:p=>p.deck.length>1,
     run:async p=>{drawN(p,1);if(investigate(p,1).some(y=>(C(y).lv||0)<=7))await discard(p,1);return true}}]};
 
