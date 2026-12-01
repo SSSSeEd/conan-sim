@@ -48,14 +48,19 @@ function turnPlans(p){
     if(abSkipped)all=[...all,...base.flatMap(pl=>[{...pl,ab:"force"},{...pl,ab:"force",abFirst:true}])]}
   return all.flatMap(pl=>[pl,{...pl,hint:false}]);
 }
+// 試しのための相手の手札の配り直し。known（既定オン 12/01）: 相手が公開して手札に加えたカード・手札を公開させられたカード（x.kn）は、
+//   相手の手札に入っているとわかっているので、手札に残したまま、残りの枚数だけを手札とデッキを混ぜて配り直す
+function knownOpp(o,p){return ai2(p,"known")?o.hand.filter(x=>x.kn):[]}
+function redealOpp(o,p){
+  const kn=knownOpp(o,p),unk=o.hand.filter(x=>!kn.includes(x));
+  const pool=shuffle([...unk,...o.deck]);o.hand=[...kn,...pool.slice(0,unk.length)];o.deck=pool.slice(unk.length)}
 // 盤面をコピーして1つの組み合わせを試す。終わったら元の盤面に戻す
 async function rollout(p,plan){
   const real=G;
   const g=structuredClone({...real,rec:null,dlog:null,undo:[],ui:{mode:null}});
   g.sim={plan,planFor:p.idx,next:null,stage:0};for(const q of g.P)q.cpu=true;
   // 相手の手札は見えないので、相手の手札とデッキを混ぜて配り直す（同じ枚数）
-  const o=g.P[1-p.idx];
-  const pool=shuffle([...o.hand,...o.deck]);o.hand=pool.slice(0,o.hand.length);o.deck=pool.slice(o.hand.length);
+  redealOpp(g.P[1-p.idx],p);
   G=g;let v;
   try{await cpuTurn(g.P[p.idx]);if(g.sim.next)await g.sim.next;v=evalState(p.idx)}
   catch(e){console.warn("search",e);v=-1e9}
@@ -134,7 +139,7 @@ async function simFrom(base,p,explore){
 }
 async function findCombos(p,M=12){
   const base=structuredClone({...G,rec:null,dlog:null,undo:[],ui:{mode:null}});for(const q of base.P)q.cpu=true;
-  const o=base.P[1-p.idx],pool=shuffle([...o.hand,...o.deck]);o.hand=pool.slice(0,o.hand.length);o.deck=pool.slice(o.hand.length);
+  redealOpp(base.P[1-p.idx],p);
   const d0=await simFrom(base,p,0);if(d0.v==null)return;
   const T=window.COMBOS=window.COMBOS||{};
   for(let i=0;i<M;i++){const r=await simFrom(base,p,0.35);if(r.v==null||r.devs.length!==1)continue;

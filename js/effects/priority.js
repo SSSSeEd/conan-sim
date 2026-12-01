@@ -9,7 +9,7 @@ function digTop(p,f){const xs=[];let hit=null;
   log(`　${p.name} はデッキの上から${xs.length}枚を公開`,"n");
   for(const y of xs)if(y!==hit)p.deck.push(y);
   shuffle(p.deck);return hit}
-const digToHand=(p,f)=>{const y=digTop(p,f);if(y){p.hand.push(y);log(`　${C(y).nm} を手札に`,"n")}return y};
+const digToHand=(p,f)=>{const y=digTop(p,f);if(y){p.hand.push(y);y.kn=1;log(`　${C(y).nm} を手札に`,"n")}return y};
 // デッキの上からn枚見て、条件に合うカードを max 枚まで手札に。残りはリムーブエリアへ
 async function lookToRm(p,n,f,title,max=1){const xs=p.deck.splice(0,n);if(!xs.length)return [];
   log(`　${p.name} はデッキの上から${xs.length}枚を見た`,"n");

@@ -12,7 +12,7 @@ DEF["1152"]={ // 毛利蘭＆ベルモット B10097
     run:async(p,x)=>{if(!await revealFromHand(p,shinRan,"公開する［工藤新一］か［毛利蘭］",{must:true}))return false;await rmChar(p,apLe(8000));return true}}],
   endTurn:async p=>{const xs=p.deck.slice(0,3);if(!xs.length)return;log(`　${p.name} はデッキの上から${xs.length}枚を見た`,"n");
     const [y]=await pickCards(p,"公開して手札に加える［工藤新一］か［毛利蘭］","",xs.filter(shinRan),{ai:c=>c.slice().sort((a,b)=>aiCardValue(p,b)-aiCardValue(p,a)).slice(0,1)});
-    if(y){detach(y);p.hand.push(y);log(`　${p.name} は ${C(y).nm} を公開して手札に加えた`)}
+    if(y){detach(y);p.hand.push(y);y.kn=1;log(`　${p.name} は ${C(y).nm} を公開して手札に加えた`)}
     const rest=xs.filter(z=>z!==y);for(const z of rest){detach(z);p.rm.push(z)}if(rest.length)log(`　残り${rest.length}枚をリムーブ`,"n");
     checkDeck(p);if(y&&(C(y).lv||0)>=5)await discard(p,1)},
   partnerToo:true};
