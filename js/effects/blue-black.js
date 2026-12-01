@@ -24,7 +24,7 @@ DEF["0918"]={ // ピスコ B08082
 DEF["0921"]={ // シェリー B08085
   leaveOppTurn:async p=>{if(!condOk("事件青＆黒",p))return;const e=opp(p).ev.find(z=>!z.up);if(e){e.up=true;log(`　${opp(p).name} の裏向きの証拠を1つ表向きにした`,"n")}}};
 DEF["1038"]={ // バーボン B09099
-  enter:async p=>{if(opp(p).refreshed){drawN(p,1);await discard(p,1)}else{const o=opp(p);const y=popDeck(o);if(y){o.rm.push(y);log(`　${o.name} のデッキの上の ${C(y).nm} をリムーブ`,"n");checkDeck(o)}}}};
+  enter:async p=>{if(opp(p).refreshed){drawN(p,1);await discard(p,1)}else{const o=opp(p);const y=popDeck(o);if(y){await showRm(o,`${o.name}: デッキの上をリムーブ`,[y]);o.rm.push(y);log(`　${o.name} のデッキの上の ${C(y).nm} をリムーブ`,"n");checkDeck(o)}}}};
 
 // --- 青黒新一蘭（毛利小五郎 D10011／ベルモット B10095／工藤新一NYの事件 B10100P） ---
 const SHINRAN=named("工藤新一","毛利蘭");
