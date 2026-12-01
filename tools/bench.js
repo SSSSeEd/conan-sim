@@ -29,7 +29,8 @@ function offFor(spec,AI_OFF0){
   return off}
 function deckPool(w,kind){
   const pre=w.ev("PRESETS"),env=w.ENV_DECKS.decks,all=[...pre,...env];
-  if(kind==="preset")return pre;if(kind==="all")return all;
+  if(kind==="preset")return pre;if(kind==="seed")return pre.filter(d=>/^(SeEd青白|白（X3zM3U7m）)/.test(d.name)); // SeEdが使うデッキ2つ
+  if(kind==="all")return all;
   if(kind==="env"){const wr=w.ev("DECK_WR"),extra=w.ev("DECK_ENV_EXTRA");
     const top=Object.keys(wr).sort((a,b)=>wr[b]-wr[a]).slice(0,15);
     return [...top,...extra].map(n=>all.find(d=>d.name===n)).filter(Boolean)}
@@ -41,6 +42,7 @@ const ACT_RE=[["assist",/^. はアシスト/],["hint",/^. はネクストヒン�
 async function worker({flag,from,to,decks,seed,search,deck}){
   const H=require("./headless");
   const w=H.load({seed,init:{AI_OFF:[],...Object.fromEntries(["ROLL_K"].filter(k=>process.env[k]!=null).map(k=>[k,+process.env[k]]))}}); // ROLL_K=5 などで探索の試行回数（multi）を変えて測れる
+  const OPP_ON=(process.env.BENCH_OPP||"").split(",").filter(Boolean); // --deck のとき相手席だけ入れる既定オフの機能（例 BENCH_OPP=holdMis。人らしい相手を作る実験用）
   const AI_OFF0=w.ev("AI_OFF0"),offA=offFor(flag,AI_OFF0),pool=deckPool(w,decks);
   const me=deck?[...w.ev("PRESETS"),...w.ENV_DECKS.decks].find(d=>d.name===deck):null;if(deck&&!me)throw new Error("デッキが見つからない: "+deck);
   let st=null; // 今の試合の席ごとの数
@@ -63,7 +65,7 @@ async function worker({flag,from,to,decks,seed,search,deck}){
     const da=w.parseDeckText(pool[a].text),db=w.parseDeckText(pool[b].text);
     const r={i,da:pool[a].name,db:pool[b].name,g:[]};
     if(me){const seat=i%2,dm=w.parseDeckText(me.text);r.da=me.name;r.db=pool[b].name;
-      for(const useA of [1,0]){const off=[];off[seat]=useA?offA:[...AI_OFF0];off[1-seat]=[...AI_OFF0];
+      for(const useA of [1,0]){const off=[];off[seat]=useA?offA:[...AI_OFF0];off[1-seat]=AI_OFF0.filter(x=>!OPP_ON.includes(x));
         const ds=[];ds[seat]=structuredClone(dm);ds[1-seat]=structuredClone(db);
         w.reseed(s+1);st=[{},{}];
         try{const {winner,turns}=await H.play(w,{decks:ds,search:[search,search],aiOff:off});const win=winner===null?0.5:winner===seat?1:0;
