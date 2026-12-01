@@ -10,12 +10,14 @@ const detectOf=async(w,name)=>{const all=[...w.ev("PRESETS"),...w.ENV_DECKS.deck
 // 青のパートナーで、手札・FILEを置いた盤面
 const blue=(w,spec)=>{const G=board(w,spec);for(const p of G.P){p.partner=w.inst("D08001");}return G};
 module.exports=[
-  ["デッキの判定: 青単探偵団（B2RISJY2P）は探偵団、白黄キッド・白単キッド・スタンキッドは共通CPUのまま",async w=>{
+  ["デッキの判定: 青単探偵団（B2RISJY2P）は探偵団、白黄キッド・スタンキッドは共通CPUのまま、白単キッド・黄単警察学校組・黄単松田ミッドレンジはそれぞれ専用",async w=>{
     w.AI_OFF=[];
     assert.strictEqual(await detectOf(w,"青単探偵団"),"aoshonen");
     assert.strictEqual(await detectOf(w,"白黄キッド"),"");
     assert.strictEqual(await detectOf(w,"スタンキッド11/20"),"");
-    assert.strictEqual(await detectOf(w,"白単キッド"),"");
+    assert.strictEqual(await detectOf(w,"白単キッド"),"kid");
+    assert.strictEqual(await detectOf(w,"黄単警察学校組"),"kei");
+    assert.strictEqual(await detectOf(w,"黄単松田ミッドレンジ"),"mat");
     assert.strictEqual(await detectOf(w,"青単SOS"),"")}],
   ["デッキ別CPU（deck）: スイッチがオフ（既定）なら加点しない。オンなら、リムーブエリアに探偵団が無いときの結成（B03006）より、名前違いのレベル4（B11007）を先に出す",async w=>{
     const F=n=>Array(n).fill("B05010");
