@@ -282,7 +282,7 @@ DEF["0608"]={abilities:[{label:"スリープ: 手札から【カットイン】�
   run:async(p,x)=>{sleepCost(x);await playFromHandSt(p,y=>hasColor(y,"黒")&&!!C(y).ci&&lvOf(y)<=5,"登場させる【カットイン】を持つ【黒】（レベル5以下）","a");return true}}]}; // バーボン B05112
 DEF["0612"]={forceByEvt:true,leaveOppTurn:async p=>{await enterFromRmSt(p,y=>hasColor(y,"黒")&&lvOf(y)<=4,"スリープ状態で登場させる【黒】（レベル4以下）")}}; // 火傷の男 B05116
 DEF["0827"]={ // コルン B07100
-  enter:async p=>{if(!partnerIs(p,"黒"))return;const o=opp(p);log(`　${o.name} は手札を公開`,"n");
+  enter:async p=>{if(!partnerIs(p,"黒"))return;const o=opp(p);for(const y of o.hand)y.kn=1;log(`　${o.name} は手札を公開`,"n");
     const [y]=await pickCards(p,"リムーブさせる【カットイン】を持つカード（レベル8以下）","",o.hand.filter(z=>!!C(z).ci&&(C(z).lv||0)<=8),{max:1,ai:c=>c.slice(0,1)});if(!y)return;
     o.hand.splice(o.hand.indexOf(y),1);o.rm.push(y);log(`　${o.name} は ${C(y).nm} をリムーブ`,"n");if(o.hand.length<=4)drawN(o,1)}};
 DEF["0917"]={ // 広田雅美 B08081

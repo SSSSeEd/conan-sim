@@ -43,7 +43,7 @@ DEF["0272"]={ // 塚本数美 B03014
 DEF["0276"]={ // 比護隆佑 B03018
   leaveOppTurn:async p=>{const xs=p.deck.splice(0,5);if(!xs.length)return;log(`　${p.name} はデッキの上から${xs.length}枚を見た`,"n");
     const [e]=await pickCards(p,"手札に加えるイベント","",xs.filter(y=>C(y).t==="イベント"),{max:1,ai:c=>c.slice(0,1)});
-    const rest=xs.filter(y=>y!==e);shuffle(rest);p.deck.push(...rest);if(e){p.hand.push(e);log(`　${C(e).nm} を公開して手札に`,"n")}checkDeck(p)},
+    const rest=xs.filter(y=>y!==e);shuffle(rest);p.deck.push(...rest);if(e){p.hand.push(e);e.kn=1;log(`　${C(e).nm} を公開して手札に`,"n")}checkDeck(p)},
   hirameki:hiSleep};
 DEF["0277"]={leaveOppTurn:async p=>{digToHand(p,exactName("阿笠博士"))}}; // フサエ・キャンベル B03019
 DEF["0412"]={ // 小林澄子 B04007

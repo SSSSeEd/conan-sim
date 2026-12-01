@@ -152,7 +152,7 @@ async function lookTop(p,n,filter,{max=1,toField=null,title}={}){
   }else got=ok.slice().sort((a,b)=>aiCardValue(p,b)-aiCardValue(p,a)).slice(0,max);
   for(const x of got){detach(x);
     if(toField)await enterByEffect(p,x,toField);
-    else{p.hand.push(x);log(`　${p.name} は ${C(x).nm} を${toField?"登場させた":"手札に加えた"}`)}}
+    else{p.hand.push(x);x.kn=1;log(`　${p.name} は ${C(x).nm} を${toField?"登場させた":"手札に加えた"}`)}}
   let rest=xs.filter(x=>!got.includes(x));
   if(!p.cpu&&rest.length>1&&!G.over)rest=await orderCards(`${p.name}: 残りを好きな順番でデッキの下へ`,rest);
   for(const x of rest){detach(x);p.deck.push(x)}
@@ -204,7 +204,7 @@ function apTurn(x,v){x.apT+=v;log(`　${C(x).nm} をターン終了時までAP${
 async function revealFromHand(p,filter,title,{must=false,ai}={}){
   const cs=p.hand.filter(filter);if(!cs.length)return null;
   const [y]=await pickCards(p,title,"公開するカードを選びます（公開したカードは手札に戻ります）。",cs,{min:must?1:0,max:1,ai:ai||(c=>c.slice(0,1)),show:false});
-  if(!y)return null;log(`　${p.name} は手札の ${C(y).nm} を公開`,"n");
+  if(!y)return null;y.kn=1;log(`　${p.name} は手札の ${C(y).nm} を公開`,"n");
   if(p.cpu)await showCards(p,`${p.name} が手札を公開`,C(y).nm,[y]);await FX.onReveal(p,y);return y}
 // リムーブエリアから条件に合うキャラを1枚まで登場
 async function enterFromRm(p,filter,title){
