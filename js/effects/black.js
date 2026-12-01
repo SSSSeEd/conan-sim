@@ -1,6 +1,9 @@
 "use strict";
 // カード個別効果（黒）。DEF["カードID"]={...} を足す。共通の部品は core.js。
 
+// 自分のターン中に自分の効果でリムーブされると戻ってくるウォッカ（B05107・B03116）。vodka（SeEd 12/1）: 自分のキャラをリムーブする効果の対象に先に選ぶ
+const isVodka=y=>{const i=idOf(y);return i==="0603"||i==="0365"};
+const vodkaOn=p=>ai2(p,"vodka");
 // --- 黒試し（ジン） ---
 DEF["0722"]={ // ブラックインパクト！
   solvedTrigger:async p=>{await discard(p,1,"解決編になったとき: 手札をリムーブ")},
@@ -67,8 +70,8 @@ DEF["0391"]={ // ベルモット D07008
     run:async(p,x)=>{x.st="s";toDeckBottom(x);const y=await playFromHand(p,y=>lvOf(y)<=5);if(y)giveKw(y,"突撃");return true}}]};
 DEF["0602"]={ // ジン＆ウォッカ B05106
   onOppRemoved:async(q,self)=>{if(!partnerIs(q,"黒")||!myTurn(q)||turnCount(self,"jv")||!oppHas(q,apLe(8000)))return;useTurn(self,"jv");await rmChar(q,z=>z!==self&&apLe(8000)(z))},
-  abilities:[{label:"自分のレベル8以下のキャラをリムーブ: 1枚引く",turn1:true,partner:true,can:p=>p.field.some(y=>lvOf(y)<=8),aiCan:p=>p.field.some(y=>lvOf(y)<=8&&hasLeave(y)&&!myTurn(p))||p.field.some(y=>idOf(y)==="0603"),
-    run:async(p,x)=>{const cs=p.field.filter(y=>lvOf(y)<=8);const [c]=await pickCards(p,"リムーブする自分のキャラ（レベル8以下）","",cs,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>(idOf(b)==="0603")-(idOf(a)==="0603")||lvOf(a)-lvOf(b))});if(!c)return false;
+  abilities:[{label:"自分のレベル8以下のキャラをリムーブ: 1枚引く",turn1:true,partner:true,can:p=>p.field.some(y=>lvOf(y)<=8),aiCan:p=>p.field.some(y=>lvOf(y)<=8&&hasLeave(y)&&!myTurn(p))||p.field.some(y=>idOf(y)==="0603"||(vodkaOn(p)&&isVodka(y))),
+    run:async(p,x)=>{const cs=p.field.filter(y=>lvOf(y)<=8);const [c]=await pickCards(p,"リムーブする自分のキャラ（レベル8以下）","",cs,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>(vodkaOn(p)?(isVodka(b)-isVodka(a)||(idOf(b)==="0365")-(idOf(a)==="0365")):0)||(idOf(b)==="0603")-(idOf(a)==="0603")||lvOf(a)-lvOf(b))});if(!c)return false;
       removeCard(c,"自分の効果",{by:p,effect:true});await runQueue();drawN(p,1);return true}}]};
 DEF["0603"]={ // ウォッカ B05107
   selfRemovedOwnTurn:async(p,x)=>{if(!partnerIs(p,"黒")||!p.rm.includes(x))return;if(!await yes(p,"ウォッカ","リムーブエリアからスリープ状態で登場させますか？",true))return;await enterByEffect(p,x,"s")}};
@@ -76,13 +79,13 @@ DEF["0717"]={ // ベルモット B06100
   enter:async p=>{const f=y=>!!C(y).ci&&hasColor(y,"黒");if(!p.hand.some(f)||!await yes(p,"登場時","手札の【カットイン】を持つ【黒】を1枚リムーブして、2枚引きますか？",()=>p.hand.filter(f).length>=2||p.hand.length<=2))return;
     await discard(p,1,"リムーブする【カットイン】を持つ【黒】",p,f);drawN(p,2)}};
 DEF["0720"]={ // ジン B06103
-  handAbilities:[{label:"自分の【黒】のキャラをリムーブ: このキャラをスリープ状態で登場",can:(p,x)=>p.solved&&p.field.some(y=>hasColor(y,"黒"))&&!(p.banNm&&p.banNm.t===G.turnNo),aiCan:p=>p.field.some(y=>hasColor(y,"黒")&&lvOf(y)<=4),
-    run:async(p,x)=>{const cs=p.field.filter(y=>hasColor(y,"黒"));const [c]=await pickCards(p,"リムーブする自分の【黒】のキャラ","",cs,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>lvOf(a)-lvOf(b))});if(!c)return false;
+  handAbilities:[{label:"自分の【黒】のキャラをリムーブ: このキャラをスリープ状態で登場",can:(p,x)=>p.solved&&p.field.some(y=>hasColor(y,"黒"))&&!(p.banNm&&p.banNm.t===G.turnNo),aiCan:p=>p.field.some(y=>hasColor(y,"黒")&&(lvOf(y)<=4||(vodkaOn(p)&&isVodka(y)))),
+    run:async(p,x)=>{const cs=p.field.filter(y=>hasColor(y,"黒"));const [c]=await pickCards(p,"リムーブする自分の【黒】のキャラ","",cs,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>(vodkaOn(p)?isVodka(b)-isVodka(a):0)||lvOf(a)-lvOf(b))});if(!c)return false;
       removeCard(c,"自分の効果",{by:p,effect:true});await runQueue();await enterByEffect(p,x,"s");p.banNm={t:G.turnNo,nm:"ジン"};log("　このターン、［ジン］は使用も登場もできない","n");return true}}]};
 DEF["0821"]={ // ジン B07094
   endTurn:async(p,x)=>{const own=p.field.filter(y=>lvOf(y)<=7);if(!partnerIs(p,"黒")||!p.hand.length||!own.length||!opp(p).field.length)return;
-    if(!await yes(p,"ジン ターン終了時","手札を1枚と自分のレベル7以下のキャラを1枚リムーブして、キャラを1枚リムーブしますか？",()=>opp(p).field.some(y=>lvOf(y)>=6)&&own.some(y=>lvOf(y)<=4)))return;
-    await discard(p,1);const [c]=await pickCards(p,"リムーブする自分のキャラ（レベル7以下）","",own,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>lvOf(a)-lvOf(b))});if(c){removeCard(c,"自分の効果",{by:p,effect:true});await runQueue()}
+    if(!await yes(p,"ジン ターン終了時","手札を1枚と自分のレベル7以下のキャラを1枚リムーブして、キャラを1枚リムーブしますか？",()=>opp(p).field.some(y=>lvOf(y)>=6)&&own.some(y=>lvOf(y)<=4||(vodkaOn(p)&&isVodka(y)))))return;
+    await discard(p,1);const [c]=await pickCards(p,"リムーブする自分のキャラ（レベル7以下）","",own,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>(vodkaOn(p)?isVodka(b)-isVodka(a):0)||lvOf(a)-lvOf(b))});if(c){removeCard(c,"自分の効果",{by:p,effect:true});await runQueue()}
     await rmChar(p,y=>y!==x)}};
 DEF["0822"]={ // ベルモット B07095
   enter:async(p,x)=>{const t=await chooseChar(p,"スリープさせるキャラ",y=>y.st==="a"&&y!==x);if(t)sleepC(t)},
