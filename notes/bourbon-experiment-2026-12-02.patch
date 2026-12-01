@@ -1,0 +1,54 @@
+diff --git a/js/cpu.js b/js/cpu.js
+index 164bf85..e298f1c 100644
+--- a/js/cpu.js
++++ b/js/cpu.js
+@@ -11,7 +11,7 @@
+ // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
+ const CPU_VER="2026-12-01";
+ const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+-const AI_OFF0=["holdMis","deckKei","deckMat"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
++const AI_OFF0=["holdMis","deckKei","deckMat","bourbon"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
+ // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
+ //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
+ // ci2・ciAtk・deck（既定オン 11/25、青単探偵団の専用CPU）: ci2 は段階⑥（除去カットインを切る）。ciAtk は除去カットインで取れる相手にキャラへのアクションを仕掛ける。
+diff --git a/js/effects/black.js b/js/effects/black.js
+index c1a666e..ae449c2 100644
+--- a/js/effects/black.js
++++ b/js/effects/black.js
+@@ -4,6 +4,18 @@
+ // 自分のターン中に自分の効果でリムーブされると戻ってくるウォッカ（B05107・B03116）。vodka（SeEd 12/1）: 自分のキャラをリムーブする効果の対象に先に選ぶ
+ const isVodka=y=>{const i=idOf(y);return i==="0603"||i==="0365"};
+ const vodkaOn=p=>ai2(p,"vodka");
++// bourbon（SeEd 12/1）: バーボンの入れ替え・カッで手札から出す黒のキャラは、突撃か登場時効果が強いものを先に選ぶ（今はレベルの高い順）
++const kuroEnterScore=x=>{const c=C(x),f=c.f||"";let v=(lvOf(x)||0)*2;
++  if(/〚突撃/.test(f))v+=30;                              // 出てすぐ動ける
++  if(/【登場時】[^\n]*(リムーブ|スリープ)/.test(f))v+=25;    // 除去・妨害
++  if(/【登場時】[^\n]*(引く|手札に加え)/.test(f))v+=25;      // 手札が増える
++  if(isVodka(x))v+=idOf(x)==="0365"?25:10;                // 戻ってくるウォッカ（B03116は戻ると1枚引ける。カッなどで場ごと消えても手札が増える）
++  return v};
++async function playBlackFromHand(p,filter,title){
++  if(!ai2(p,"bourbon"))return playFromHand(p,filter,title);
++  const cs=p.hand.filter(x=>C(x).t==="キャラ"&&filter(x));if(!cs.length)return null;
++  const [x]=await pickCards(p,title||"手札から登場","登場させるキャラを選べます。",cs,{min:0,max:1,ai:c=>c.slice().sort((a,b)=>kuroEnterScore(b)-kuroEnterScore(a))});
++  if(!x)return null;await enterByEffect(p,x,"a");return x}
+ // --- 黒試し（ジン） ---
+ DEF["0722"]={ // ブラックインパクト！
+   solvedTrigger:async p=>{await discard(p,1,"解決編になったとき: 手札をリムーブ")},
+@@ -17,7 +29,7 @@ DEF["0604"]={ // バーボン B05108
+     if(!p.hand.some(y=>C(y).t==="キャラ"&&hasColor(y,"黒")&&lvOf(y)<=7))return;
+     if(!await yes(p,"アクション終了時","このバーボンをリムーブして、手札からレベル7以下の【黒】のキャラを登場させますか？",true))return;
+     removeCard(x,"自分の効果",{by:p,effect:true});await runQueue();
+-    await playFromHand(p,y=>hasColor(y,"黒")&&lvOf(y)<=7)}};
++    await playBlackFromHand(p,y=>hasColor(y,"黒")&&lvOf(y)<=7)}};
+ DEF["0716"]={ // ラム
+   enter:async(p,x)=>{if(!condOk("事件黒",p)||!partnerIs(p,"黒"))return;const t=await chooseChar(p,"登場時: リムーブするキャラ（レベル8以下）",y=>lvOf(y)<=8&&y!==x);if(t)removeCard(t,"効果",{by:p,effect:true})}};
+ DEF["1141"]={ // スコッチ
+@@ -47,7 +59,7 @@ DEF["0721"]={ // カッ
+     const top=[...p.file].reverse().filter(y=>y!==p.partner).slice(0,2);
+     for(const y of top){p.file.splice(p.file.indexOf(y),1);p.hand.push(y)}noteFileHand(p);log(`　FILEの上から${top.length}枚を手札に（FILE ${p.file.length}枚）`);
+     p.noHint=true;await runQueue();
+-    await playFromHand(p,y=>hasColor(y,"黒")&&lvOf(y)<=7)},
++    await playBlackFromHand(p,y=>hasColor(y,"黒")&&lvOf(y)<=7)},
+   ai:p=>p.solved&&partnerIs(p,"黒")&&opp(p).field.length>=p.field.length+1};
+ DEF["1163"]={ // ベルモット PR310
+   selfRemovedOwnTurn:async(p,x)=>{if(!partnerIs(p,"黒"))return;const t=await chooseChar(p,"リムーブするキャラ（レベル7以下・スリープ状態）",y=>lvOf(y)<=7&&y.st!=="a");if(t)removeCard(t,"ベルモット",{by:p,effect:true})}};
