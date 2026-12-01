@@ -161,7 +161,7 @@ DEF["1098"]={ // 黒羽快斗 B10038
 DEF["1049"]={ // 赤井秀一&ジン B09110
   enter:async p=>{if(condOk("事件赤＆黒",p)!==true)return;const t=await rmChar(p,y=>lvOf(y)>=7,"リムーブするキャラ（レベル7以上）");
     if(!t||opp(p).field.includes(t))return;const o=opp(p),nm=nameOf(t);let n=0;
-    while(o.deck.length&&n<10){const y=popDeck(o);n++;o.rm.push(y);log(`　${o.name} のデッキの上: ${C(y).nm} を公開してリムーブエリアへ`,"n");if(isChar(y)&&sameName(y,t))break}
+    while(o.deck.length&&n<10){const y=popDeck(o);n++;await showRm(o,`${o.name}: デッキの上をリムーブ`,[y]);o.rm.push(y);log(`　${o.name} のデッキの上: ${C(y).nm} を公開してリムーブエリアへ`,"n");if(isChar(y)&&sameName(y,t))break}
     checkDeck(o)},
   abilities:[{label:"1枚引き、手札を1枚リムーブするか、このキャラをリムーブ",turn1:true,partner:true,can:()=>true,aiCan:p=>p.hand.length>=3,
     run:async(p,x)=>{drawN(p,1);const i=p.hand.length?await pickMode(p,"赤井秀一&ジン",["手札を1枚リムーブ","このキャラをリムーブ"],0):1;

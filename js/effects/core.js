@@ -72,6 +72,8 @@ async function yes(p,title,body,aiVal=true){
   const hv=await ask(`${p.name}: ${title}`,body,[{label:"はい",value:true,primary:true},{label:"いいえ",value:false}]);
   dl("yes",{who:p.idx,cpu:false,title,body:String(body||"").slice(0,60),v:!!hv});return hv;
 }
+// CPUのカードが選択なしでリムーブされるとき（ランダム・デッキの上など）も、動かす前に見せる
+async function showRm(o,title,cards){if(o&&o.cpu&&cards&&cards.length)await showCards(o,title,cards.map(y=>C(y).nm).join("、"),cards)}
 // 手札を1枚リムーブ（choosePlayer が選ぶ）
 async function discard(p,n=1,title="手札をリムーブ",chooser=p,filter=null){
   for(let i=0;i<n;i++){
