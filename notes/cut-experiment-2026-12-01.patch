@@ -1,0 +1,31 @@
+diff --git a/js/cpu.js b/js/cpu.js
+index a6c8b3d..3d13dd3 100644
+--- a/js/cpu.js
++++ b/js/cpu.js
+@@ -11,7 +11,7 @@
+ // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
+ const CPU_VER="2026-11-30";
+ const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+-const AI_OFF0=[]; // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
++const AI_OFF0=["cut2","cut3"]; // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
+ // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
+ //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
+ // ci2・ciAtk・deck（既定オン 11/25、青単探偵団の専用CPU）: ci2 は段階⑥（除去カットインを切る）。ciAtk は除去カットインで取れる相手にキャラへのアクションを仕掛ける。
+diff --git a/js/effects/black.js b/js/effects/black.js
+index 4a570d6..07d36d7 100644
+--- a/js/effects/black.js
++++ b/js/effects/black.js
+@@ -45,7 +45,12 @@ DEF["0721"]={ // カッ
+     for(const y of top){p.file.splice(p.file.indexOf(y),1);p.hand.push(y)}noteFileHand(p);log(`　FILEの上から${top.length}枚を手札に（FILE ${p.file.length}枚）`);
+     p.noHint=true;await runQueue();
+     await playFromHand(p,y=>hasColor(y,"黒")&&lvOf(y)<=7)},
+-  ai:p=>p.solved&&partnerIs(p,"黒")&&opp(p).field.length>=p.field.length+1};
++  // cut2（SeEd 12/1）: 証拠で有利なとき、または相手の場が増えて邪魔なときに使う。証拠で大きく負けていて場も混んでいないなら、無理に使わない
++  ai:p=>{if(!p.solved||!partnerIs(p,"黒"))return false;const o=opp(p);
++    if(ai2(p,"cut3"))return true; // cut3: 解決編で出せるなら常に探索の候補にする（使うかは点数で決まる）
++    if(ai2(p,"cut2")){const ahead=p.ev.length>=o.ev.length,crowd=o.field.length>=4||o.field.length>=p.field.length+2;
++      return ahead&&o.field.length>=2||crowd}
++    return o.field.length>=p.field.length+1}};
+ DEF["1163"]={ // ベルモット PR310
+   selfRemovedOwnTurn:async(p,x)=>{if(!partnerIs(p,"黒"))return;const t=await chooseChar(p,"リムーブするキャラ（レベル7以下・スリープ状態）",y=>lvOf(y)<=7&&y.st!=="a");if(t)removeCard(t,"ベルモット",{by:p,effect:true})}};
+ DEF["0365"]={ // ウォッカ B03116

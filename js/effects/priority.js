@@ -121,7 +121,7 @@ DEF["0066"]={ // 「開けるんだキャメル…」 B01076
   ai:p=>p.rm.some(y=>isChar(y)&&hasColor(y,"赤")&&lvOf(y)<=6)};
 DEF["0067"]={ // 「赤井…秀一!?」 B01077
   event:async p=>{if(!partnerIs(p,"赤"))return noEff();const o=opp(p);
-    if(o.hand.length){const y=o.hand[Math.floor(Math.random()*o.hand.length)];detach(y);o.rm.push(y);log(`　${o.name} の手札をランダムに1枚リムーブ`,"n")}
+    if(o.hand.length){const y=o.hand[Math.floor(Math.random()*o.hand.length)];await showRm(o,`${o.name}: 手札をランダムにリムーブ`,[y]);detach(y);o.rm.push(y);log(`　${o.name} の手札をランダムに1枚リムーブ`,"n")}
     const t=await chooseChar(p,"ブレットを与えるキャラ",ownCh(p),{ai:bestOwn(p)});if(t)giveKw(t,"ブレット")},
   ai:p=>partnerIs(p,"赤")&&p.field.length>0};
 DEF["0082"]={ // 「刑事なら刑事らしく…」 B01094

@@ -49,6 +49,16 @@ async function worker({flag,from,to,decks,seed,search,deck}){
   const log0=w.log;w.log=(m,c)=>{const g=w.__G();if(st&&g&&!g.sim&&typeof m==="string"){const k=m[0]==="A"?0:m[0]==="B"?1:-1;if(k>=0)for(const [n,re] of ACT_RE)if(re.test(m))st[k][n]=(st[k][n]||0)+1}return log0(m,c)};
   const ctp=w.chooseTurnPlan;w.chooseTurnPlan=async function(p){const pl=await ctp.apply(this,arguments);const g=w.__G();
     if(st&&g&&!g.sim){const t=st[p.idx];t.turns=(t.turns||0)+1;if(pl)for(const [k,v] of Object.entries(pl))if(v!=null&&k!=="combo"){const key="plan_"+k+(typeof v==="string"?(k==="play"&&v!=="none"?"":":"+v):v===false?":off":v===0?":0":"");t[key]=(t[key]||0)+1}}return pl};
+  // pick_diff: 札を選ぶ場面（pickCards）で、新CPUと既定CPUの点数なら選ぶ札が違った回数。点数だけ変える案（aiCardValue など）は探索の案（plan_x）に出ないので、こちらで頻度を見る
+  //   選び方の関数（ai）をもう一方の設定でも1回呼んで比べるだけ（乱数は使わないので対戦は変わらない。check の1勝1敗で確かめる）
+  const offB=[...AI_OFF0],same=offA.length===offB.length&&offA.every(x=>offB.includes(x));
+  if(!same){const pc=w.pickCards;w.pickCards=function(p,title,body,cards,o){const g=w.__G();
+    if(st&&g&&!g.sim&&p&&p.cpu&&o&&typeof o.ai==="function"&&cards&&cards.length>1){
+      const xs=o.can?cards.filter(o.can):cards,mx=o.max==null?1:o.max,ao=g.cfg.aiOff,cur=ao&&ao[p.idx];
+      if(cur&&xs.length>1){const nm=r=>(r||[]).slice(0,mx).map(y=>w.C(y).nm).sort().join("|");
+        try{const a=nm(o.ai(xs));ao[p.idx]=cur===offA?offB:offA;const b=nm(o.ai(xs));if(a!==b){const t=st[p.idx];t.pick_diff=(t.pick_diff||0)+1}}
+        catch(e){}finally{ao[p.idx]=cur}}}
+    return pc.apply(this,arguments)}}
   for(let i=from;i<to;i++){
     const s=(seed*1000003+i*7919)>>>0;
     w.reseed(s);const a=Math.floor(w.rnd()*pool.length),b=Math.floor(w.rnd()*pool.length);
