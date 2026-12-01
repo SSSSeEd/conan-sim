@@ -1,0 +1,73 @@
+diff --git a/index.html b/index.html
+index 0d4f00d..60d3556 100644
+--- a/index.html
++++ b/index.html
+@@ -64,6 +64,7 @@ if(location.protocol.startsWith("http")&&!/claude/.test(location.hostname)){
+ <script src="js/combo_table.js"></script>
+ <script src="js/cpu.js"></script>
+ <script src="js/deckcpu/aoshonen.js"></script>
++<script src="js/deckcpu/kuro.js"></script>
+ <script src="js/search.js"></script>
+ <script src="js/feedback.js"></script>
+ <script src="js/review.js"></script>
+diff --git a/js/cpu.js b/js/cpu.js
+index a6c8b3d..2586f4e 100644
+--- a/js/cpu.js
++++ b/js/cpu.js
+@@ -11,7 +11,7 @@
+ // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
+ const CPU_VER="2026-11-30";
+ const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+-const AI_OFF0=[]; // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
++const AI_OFF0=["kuro","kuroRm"]; // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
+ // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
+ //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
+ // ci2・ciAtk・deck（既定オン 11/25、青単探偵団の専用CPU）: ci2 は段階⑥（除去カットインを切る）。ciAtk は除去カットインで取れる相手にキャラへのアクションを仕掛ける。
+diff --git a/sw.js b/sw.js
+index 78f1f27..7c58343 100644
+--- a/sw.js
++++ b/sw.js
+@@ -2,7 +2,7 @@
+ // V はキャッシュの名前。本体はいつもネット優先で取り直すので、ファイルを更新しても V を上げる必要はない
+ // （このファイルのキャッシュの仕組みを変えたときだけ上げる）
+ const V="v27";
+-const CORE=["./", "index.html", "style.css", "js/data.js", "js/deckfill.js", "js/state.js", "js/engine.js", "js/dlog.js", "js/combo_table.js", "js/cpu.js", "js/deckcpu/aoshonen.js", "js/search.js", "js/dialogs.js", "js/feedback.js", "js/review.js", "js/show.js", "js/ui.js", "js/setup.js", "js/cards.js", "js/effects/core.js", "js/effects/breakers.js", "js/effects/soccer.js", "js/effects/white.js", "js/effects/black.js", "js/effects/blue.js", "js/effects/blue-black.js", "js/effects/red.js", "js/effects/yellow.js", "js/effects/green.js", "js/effects/misc.js", "js/effects/set-events.js", "js/effects/reveal.js", "js/effects/p11.js", "js/effects/later.js", "js/effects/main.js", "js/effects/priority.js", "js/effects/env.js", "js/effects/mech.js", "js/effects/mr8.js", "js/effects/lv5.js", "js/effects/lv7.js", "js/effects/lv6.js", "js/effects/lv3.js", "js/effects/lv4.js", "js/effects/auto.js", "js/effects/hooks.js", "js/decks.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-180.png"];
++const CORE=["./", "index.html", "style.css", "js/data.js", "js/deckfill.js", "js/state.js", "js/engine.js", "js/dlog.js", "js/combo_table.js", "js/cpu.js", "js/deckcpu/aoshonen.js", "js/deckcpu/kuro.js", "js/search.js", "js/dialogs.js", "js/feedback.js", "js/review.js", "js/show.js", "js/ui.js", "js/setup.js", "js/cards.js", "js/effects/core.js", "js/effects/breakers.js", "js/effects/soccer.js", "js/effects/white.js", "js/effects/black.js", "js/effects/blue.js", "js/effects/blue-black.js", "js/effects/red.js", "js/effects/yellow.js", "js/effects/green.js", "js/effects/misc.js", "js/effects/set-events.js", "js/effects/reveal.js", "js/effects/p11.js", "js/effects/later.js", "js/effects/main.js", "js/effects/priority.js", "js/effects/env.js", "js/effects/mech.js", "js/effects/mr8.js", "js/effects/lv5.js", "js/effects/lv7.js", "js/effects/lv6.js", "js/effects/lv3.js", "js/effects/lv4.js", "js/effects/auto.js", "js/effects/hooks.js", "js/decks.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-180.png"];
+ const IMGS=["img/A-01.json", "img/A-02.json", "img/A-03.json", "img/CT-D01.json", "img/CT-D02.json", "img/CT-D03.json", "img/CT-D04.json", "img/CT-D05.json", "img/CT-D06.json", "img/CT-D07.json", "img/CT-D08.json", "img/CT-D09.json", "img/CT-D10.json", "img/CT-D11.json", "img/CT-P01.json", "img/CT-P02.json", "img/CT-P03.json", "img/CT-P04.json", "img/CT-P05.json", "img/CT-P06.json", "img/CT-P07.json", "img/CT-P08.json", "img/CT-P09.json", "img/CT-P10.json", "img/CT-P11.json", "img/PR.json", "img/SP.json"];
+ self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
+ self.addEventListener("activate",e=>{e.waitUntil((async()=>{
+diff --git a/js/deckcpu/kuro.js b/js/deckcpu/kuro.js
+new file mode 100644
+index 0000000..835764d
+--- /dev/null
++++ b/js/deckcpu/kuro.js
+@@ -0,0 +1,29 @@
++"use strict";
++// デッキ専用CPU: 黒単ジン（環境デッキ「黒単ジンウォッカ」。パートナー ジン B03107）。下書き（Claudeがカード効果から書いた。SeEdの方針で直す）
++// SeEd談(2026-12-01): 「カッが強くて、手札や場をコントロールして嫌がらせしまくる感じ」。黒は自分もあまり分かっていない
++// 実験スイッチ kuro（AI_OFF0＝既定オフ）。bench の +kuro --deck 黒単ジンウォッカ で測る
++(function(){
++const NM=x=>C(x).nm;
++const isKuro=p=>{
++  const all=[...p.hand,...p.deck,...p.field,...p.file,...p.rm,...(p.ev||[])];
++  const black=all.filter(x=>C(x).c==="黒").length;
++  return !!p.partner&&NM(p.partner)==="ジン"&&black>=all.length-2};
++function human(p,x){
++  const c=C(x),id=x.n,ph=deckPhase(p),o=opp(p);
++  let v=0;
++  const K=ai2(p,"kuro");
++  if(K&&id==="B06104"){const ahead=p.ev.length>o.ev.length,crowd=o.field.length>=3||o.field.length>=p.field.length+2; // カッ(SeEd 12/1): 証拠で有利か、場が増えて邪魔なとき
++    v+=!p.solved?0:ahead&&crowd?80:ahead||crowd?55:-80}
++  if(K&&c.nm==="犯人")v+=ph==="early"?0:-25;                         // 犯人: 中盤からはカットイン（リムーブエリアの犯人×2000）用に手札へ残す
++  if(K&&id==="B07094")v+=20;                                         // ジン Lv8（突撃[事件]・ターン終了時の除去）
++  if(K&&id==="B06100"&&p.hand.some(y=>y!==x&&C(y).ci&&C(y).c==="黒"))v+=20; // ベルモットLv4: カットインを捨てて2枚引く
++  if(K&&id==="B06099"&&o.field.length>0)v+=15;                       // ラム: 登場時に除去
++  if(ai2(p,"kuroRm")&&o.field.length>0){ // 除去役を優先して出す（SeEd: 黒は除去が強いイメージ）
++    if(id==="B06099")v+=40;                       // ラム 登場時に除去
++    if(id==="B07095")v+=30;                       // ベルモットLv7 登場時スリープ＋宣言で除去
++    if(id==="B07094")v+=35;                       // ジンLv8 ターン終了時に除去
++    if(id==="B05106")v+=20}                       // ジン＆ウォッカ 相手キャラのリムーブに連動して除去
++  return v}
++window.DECK_CPU=window.DECK_CPU||{};
++DECK_CPU.kuro={detect:isKuro,play:(p,x)=>ai2(p,"kuro")||ai2(p,"kuroRm")?human(p,x):0};
++})();
