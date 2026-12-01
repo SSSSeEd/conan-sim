@@ -63,8 +63,8 @@ if(mode==="pre"){
   if(!pos[0])usage();
   const {j}=bench(pos[0],150,{full:true});
   console.log(`事前測定 ${pos[0]}${opt.deck?" ("+opt.deck+")":""}: ${j.games}戦 暫定勝率 ${pct(j)}（幅は広い。勝率では判定しない）`);
-  console.log("1戦あたりの回数 A=新CPU B=既定CPU（差が0.05以上の項目。plan_x は探索がその案を選んだ手番の数）:");
-  const rows=Object.entries(j.perGame).filter(([k,v])=>Math.abs(v.A-v.B)>=0.05||k.startsWith("plan_"+pos[0].replace(/^[+-]/,"")));
+  console.log("1戦あたりの回数 A=新CPU B=既定CPU（差が0.05以上の項目。plan_x は探索がその案を選んだ手番の数、pick_diff は札を選ぶ場面で新旧の点数なら選ぶ札が違った回数）:");
+  const rows=Object.entries(j.perGame).filter(([k,v])=>Math.abs(v.A-v.B)>=0.05||k.startsWith("plan_"+pos[0].replace(/^[+-]/,""))||k==="pick_diff");
   for(const [k,v] of rows)console.log(`  ${k.padEnd(24)} A ${v.A}  B ${v.B}`);
   if(!rows.length)console.log("  （差のある項目なし = 案がほとんど選ばれていない）");
   console.log("目安: 案が選ばれる回数が1戦あたり0.1回未満なら、4000戦でも勝率に出にくい。本実装の前に、案を出す条件や点数を見直す。");
