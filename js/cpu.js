@@ -10,7 +10,7 @@
 //   既定はすべてオン。席ごとに切るときは cfg.aiOff[席] に名前を入れる（tools/bench.js の -名前）。新しい実験は AI_OFF0 に入れて既定オフで足す（bench の +名前）
 // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
 const CPU_VER="2026-12-01";
-const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","deckKid"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
 const AI_OFF0=["holdMis","deckKei","deckMat"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
 // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
 //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン

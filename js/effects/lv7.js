@@ -17,7 +17,7 @@ const pickDistinct=(p,cs,max,title)=>pickCards(p,title,"カード名の異なる
   .then(xs=>{const seen=new Set;return xs.filter(y=>!seen.has(nameOf(y))&&seen.add(nameOf(y)))});
 const look5Event=async(p,f,title)=>{const xs=p.deck.splice(0,5);if(!xs.length)return null;log(`　${p.name} はデッキの上から${xs.length}枚を見た`,"n");
   const [e]=await pickCards(p,title,"",xs.filter(y=>C(y).t==="イベント"&&f(y)),{max:1,ai:c=>c.slice(0,1)});
-  const rest=xs.filter(y=>y!==e);shuffle(rest);p.deck.push(...rest);if(e){p.hand.push(e);log(`　${C(e).nm} を公開して手札に`,"n")}checkDeck(p);return e};
+  const rest=xs.filter(y=>y!==e);shuffle(rest);p.deck.push(...rest);if(e){p.hand.push(e);e.kn=1;log(`　${C(e).nm} を公開して手札に`,"n")}checkDeck(p);return e};
 const ownChar=(p,f)=>y=>!isOpp(p,y)&&f(y);
 
 // ================= 青 =================
