@@ -40,6 +40,7 @@ async function play(w,cfg,{maxTurns=40}={}){
   let err=null;
   try{const st=w.startGame({names:["A","B"],cpu:true,cpu0:true,first:"rand",...cfg});if(st&&st.catch)st.catch(e=>{err=e});const g=w.__G();
     for(let t=0;!err&&!g.over&&g.turnNo<maxTurns&&t<200000;t++)await new Promise(r=>setImmediate(r));
+    for(let t=0;t<200;t++)await new Promise(r=>setImmediate(r)); // 決着後に残った非同期の処理を流し切る（次の試合の乱数を食わないように）
     if(err)throw err;
     return {winner,turns:g.turnNo,over:g.over}}
   finally{w.win=w0}}
