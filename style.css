@@ -425,3 +425,11 @@ html:not(.compact) .card.playable:hover,html:not(.compact) .card.ready:not(.s-s)
 .card.tgt:hover{box-shadow:0 10px 18px rgba(0,0,0,.6),0 0 0 3px var(--alert)}
 .card.unplayable:hover,.card.used:hover{transform:none}
 @media (prefers-reduced-motion:reduce){.card:hover{transform:none!important}}
+
+/* シグニファイア3: 手札のカードを選ぶと、置ける場所だけ光る */
+.slot.drop{border:2px dashed var(--ok);background:rgba(120,220,140,.12);animation:dropglow 1.2s ease-in-out infinite;position:relative}
+.slot.drop::after{content:attr(data-drop);color:var(--ok);font-size:11px;font-weight:700}
+.slots.drop-ev{outline:2px dashed var(--manila);outline-offset:4px;border-radius:8px;position:relative}
+.slots.drop-ev::after{content:"イベントは使うと効果が出ます";position:absolute;right:6px;top:-2px;font-size:10px;color:var(--manila)}
+@keyframes dropglow{50%{background:rgba(120,220,140,.28)}}
+@media (prefers-reduced-motion:reduce){.slot.drop{animation:none}}

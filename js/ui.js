@@ -202,7 +202,9 @@ function sideEl(p,top){
       if(G.ui.mode&&G.ui.mode.kind==="target"&&p!==cur()){const a=G.ui.mode.atk;G.ui.mode=null;act(()=>declareAction(cur(),a,x));return}
       showDetail(x,true)};
     sl.appendChild(e)}
-  for(let i=p.field.length;i<5;i++){const d=document.createElement("div");d.className="slot";sl.appendChild(d)}
+  const hs=!p.cpu&&G.turn===p.idx&&!G.over&&_sel&&p.hand.includes(_sel)&&!playableReason(p,_sel,false)?C(_sel).t:null; // 手札を選んだとき、置ける場所を光らせる
+  if(hs==="イベント")sl.classList.add("drop-ev");
+  for(let i=p.field.length;i<5;i++){const d=document.createElement("div");d.className="slot"+(hs==="キャラ"?" drop":"");if(hs==="キャラ")d.dataset.drop="ここに登場";sl.appendChild(d)}
   // 右: 山札類（カードを置いた見た目）
   const inf=document.createElement("div");inf.className="pinfo";
   inf.innerHTML=`<div class="pname"><span class="ord">${G.first===p.idx?"先攻":"後攻"}</span>${esc(p.name)}${p.cpu?"（CPU）":""}</div>`;
