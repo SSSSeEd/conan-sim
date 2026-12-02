@@ -146,7 +146,7 @@ async function enterFromRmCard(p,card){if(!p.rm.includes(card))return false;retu
 
 // --- 白（京極真・黒羽快斗）---
 DEF["1097"]={ // 京極真 B10037
-  onAllyContactWin:async(p,x,winner,victim)=>{if(winner===x||exactName("京極真")(winner)||apOf(winner)<10000||!p.hand.length)return;
+  onAllyContactWin:async(p,x,winner,victim,apAt)=>{if(winner===x||exactName("京極真")(winner)||(apAt??apOf(winner))<10000||!p.hand.length)return;
     if(!await yes(p,"京極真","手札を1枚リムーブして、このキャラをAP＋4000しますか？",()=>p.hand.length>=2))return;await discard(p,1);apTurn(x,4000)},
   contactWin:async(p,x)=>{x.kyWin=G.turnNo},
   abilities:[{label:"1枚引き、このキャラをアクティブに",turn1:true,
