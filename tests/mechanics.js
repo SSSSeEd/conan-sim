@@ -4,6 +4,15 @@ const {board}=require("./rules.js");
 const R="B01019"; // 効果文なしのキャラ Lv2
 const D=[R,R,R,R,R,R,R,R]; // デッキ
 module.exports=[
+  ["検証モード（手札非公開）: ドローした手札は裏向きで、カードの総数と山札の枚数はふつう。公開した手札は本物になる",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    await H.play(w,{decks:[d,d],verify:true,vfHidden:true,first:"0"},{maxTurns:2});
+    const G=w.__G(),p=G.P[1];const tot=()=>p.deck.length+p.hand.length+p.file.length+p.rm.length+p.ev.length+p.field.length;
+    assert.strictEqual(G.rec.verify.hidden,true);
+    const dum=()=>p.hand.concat(p.file).filter(x=>x.n==="VFILE").length;
+    assert.ok(p.hand.some(x=>x.n==="VFILE"),"手札に裏向きがある");assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length);
+    const x=p.hand.find(x=>x.n==="VFILE"),y=p.vfPool[0];w.vfReveal(p,x,y);
+    assert.strictEqual(x.n,y.n);assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length)}],
   ["検証モード: 山札の上に置いたカードの順が、そのとおり引かれ、記録（rec.verify）に自動で残る。通常の対戦には残らない",async w=>{
     const d=w.parseDeckText(w.ev("PRESETS")[0].text);
     w.ev("verifyArrange=async function(p,n){const want=p.deck.slice().reverse().slice(0,Math.min(n,2));for(const x of want)p.deck.splice(p.deck.indexOf(x),1);p.deck.unshift(...want);G.rec.verify.picks.push({who:p.idx,n,cards:want.map(x=>C(x).nm)})}");
