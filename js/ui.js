@@ -235,7 +235,7 @@ function sideEl(p,top){
   if(showHand){const fan=!top&&document.documentElement.classList.contains("portrait"),hn=p.hand.length,
     hov=fan&&hn>1?Math.max(-50,Math.min(4,(window.innerWidth-48-hn*68)/(hn-1))):0;let hi=0;
    for(const x of p.hand){const e=cardEl(x);
-    if(fan){const k=hi-(hn-1)/2,sp=Math.min(4,18/Math.max(1,hn));e.style.setProperty("--r",(k*sp)+"deg");e.style.setProperty("--y",Math.min(14,k*k*1.6)+"px");if(hi)e.style.marginLeft=hov+"px"}hi++;if(G.turn===p.idx&&!p.cpu&&!playableReason(p,x,false))e.classList.add("playable");if(x===_sel)e.classList.add("sel");e.onclick=()=>showDetail(x,true);hd.appendChild(e)}}
+    if(fan){const k=hi-(hn-1)/2,sp=Math.min(4,18/Math.max(1,hn));e.style.setProperty("--r",(k*sp)+"deg");e.style.setProperty("--y",Math.min(14,k*k*1.6)+"px");if(hi)e.style.marginLeft=hov+"px"}hi++;if(G.turn===p.idx&&!p.cpu&&!G.over){if(!playableReason(p,x,false))e.classList.add("playable");else e.classList.add("unplayable")}if(x===_sel)e.classList.add("sel");e.onclick=()=>showDetail(x,true);hd.appendChild(e)}}
   else{const bk=document.createElement("div");bk.className="backs";bk.innerHTML=p.hand.map(()=>'<span class="back"></span>').join("")+`<span style="margin-left:6px">手札 ${p.hand.length}枚</span>`;hd.appendChild(bk)}
   s.append(sp,sl,inf,hd,fz);
   return s;

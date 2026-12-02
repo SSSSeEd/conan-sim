@@ -414,3 +414,8 @@ html.portrait #peek .pkc .card{width:min(52vw,210px);height:calc(min(52vw,210px)
 #pubshow .psc .card.h{width:182px;height:130px}
 #pubshow .psc .card .nm{font-size:12px}
 #pubshow .tap{font-size:11px;color:rgba(255,255,255,.6)}
+
+/* シグニファイア1: 使えるカードだけ光らせ、使えない手札は暗くする */
+.card.playable{box-shadow:0 0 0 2px var(--ok),0 0 12px rgba(120,220,140,.55)}
+.card.unplayable:not(.sel){opacity:.5;filter:grayscale(.55) brightness(.8)}
+.card.ready{box-shadow:0 0 0 2px var(--ok),0 0 10px rgba(120,220,140,.45)}
