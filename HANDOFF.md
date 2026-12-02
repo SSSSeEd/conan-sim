@@ -85,3 +85,10 @@
 - 一致度: human-logs/ に人の詳しい対戦ログ（JSON）を置くと、run が既定→新CPUの一致度も測る（`agree +名前` で単独）。5周ごとに `review`（直近の採用をまとめて切って seed 2 で比較）。仮説の候補と打ち切り基準も CPULOG.md。
 - 2026-11-30: CPU開発の記録の正本は CPULOG.md（以降の周・方針はそこに書く）。CPUの版 `CPU_VER`（js/cpu.js）を対戦記録に残し、`node tools/seed_stats.js 記録.json` で版ごと・週ごとの人の勝率を見る。
 - 2026-11-30: 夜の定期実行「CPU夜間測定」（毎晩1:53）が CPUQUEUE.txt の行を `cycle.js queue` で本測定してPRにする。整理だけの変更は `cycle.js check --same`（main と全ログ一致）。
+
+## 2026-12-02 追記: 検証タブ（手札公開の対戦動画を再現する）
+- 下部タブ「検証」（js/setup.js の renderVerify）。対戦タブで選んだ2デッキを、2人とも人が操作で開始（cfg.verify）。再現元メモ（動画URLなど）を cfg.note に入れる。
+- 初手・マリガン・毎ターンのドローの前に `verifyArrange`（js/dialogs.js）で山札から次に来るカードを選び、山の上に並べる。効果で引くときはデッキの手動操作「【検証】次に来るカードを選ぶ…」。探索中（G.sim）と通常の対戦では呼ばれない。
+- 記録の `verify`: note・picks（選んだカード）・seq（popDeck で実際に山札から出た順。who/t/カード名）。決着前も毎ターン `conan-sim-verify-cur` に保存。検証タブの「検証データを書き出す」で {kind:"conan-sim-verify",games:[記録…]} のJSONになる。
+- FILEは架空のカード（`VF_DUMMY`、engine.js）。本物は p.vfPool に隠して中身を決めない（山札の枚数はふつうに減る）。ネクストヒントで手札に来たら `verifyHint` で中身を選ぶ。効果でFILEから出たものはターンの始め・リフレッシュ前に `vfFix` が vfPool から自動で決める。選ぶ画面の候補は山札＋vfPool（`vfUnseen`）。
+- 手札・証拠のカードを山札と入れ替える手動操作（`verifySwap`）。

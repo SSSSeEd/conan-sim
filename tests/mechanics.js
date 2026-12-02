@@ -1,9 +1,27 @@
 // 効果の仕組みの単体テスト: イベントをキャラにセットする仕組み（set-events.js）と「手札から公開したとき」（reveal.js）
-const assert=require("assert");
+const assert=require("assert");const H=require("../tools/headless");
 const {board}=require("./rules.js");
 const R="B01019"; // 効果文なしのキャラ Lv2
 const D=[R,R,R,R,R,R,R,R]; // デッキ
 module.exports=[
+  ["検証モード: 山札の上に置いたカードの順が、そのとおり引かれ、記録（rec.verify）に自動で残る。通常の対戦には残らない",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    w.ev("verifyArrange=async function(p,n){const want=p.deck.slice().reverse().slice(0,Math.min(n,2));for(const x of want)p.deck.splice(p.deck.indexOf(x),1);p.deck.unshift(...want);G.rec.verify.picks.push({who:p.idx,n,cards:want.map(x=>C(x).nm)})}");
+    await H.play(w,{decks:[d,d],verify:true,note:"テスト",cpu:true,cpu0:true},{maxTurns:3});
+    const r=w.__G().rec.verify;assert.strictEqual(r.note,"テスト");assert.ok(r.picks.length>=3,"初手とターン開始で選んでいる");
+    assert.ok(r.seq.length>=10&&r.seq.every(e=>e.c&&e.who!=null),"出たカードの順が残る");
+    assert.deepStrictEqual(r.seq.slice(0,2).map(e=>e.c),r.picks[0].cards,"先頭に置いたカードが最初に引かれる");
+    await H.play(w,{decks:[d,d]},{maxTurns:2});assert.strictEqual(w.__G().rec.verify,undefined)}],
+  ["検証モード: FILEには架空のカードが置かれ、山札の枚数はふつうに減る。ネクストヒントで出たら本物になり、カードの総数は変わらない",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    await H.play(w,{decks:[d,d],verify:true,first:"0"},{maxTurns:3});
+    const G=w.__G(),p=G.P.find(q=>q.file.some(x=>x.n==="VFILE"));assert.ok(p,"FILEに架空のカードがある");const tot=()=>p.deck.length+p.hand.length+p.file.length+p.rm.length+p.ev.length+p.field.length;
+    const dum=()=>p.file.filter(x=>x.n==="VFILE").length;
+    assert.ok(p.file.every(x=>x.n==="VFILE"||x===p.partner),"FILEは架空のカード");
+    assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length,"山札の枚数はふつうに減る");
+    const hand=p.hand.length;await w.nextHint(p);
+    assert.strictEqual(p.hand.length,hand+1);assert.ok(p.hand.every(x=>x.n!=="VFILE"),"手札に来たら中身が決まる");
+    assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length)}],
   ["かみなり斬り: AP8000以下をリムーブし、レベル8以上の［YAIBA］にセット、デッキの上3枚をリムーブ。鉄刃 B06046 はセットされてアクティブに",async w=>{
     const G=board(w,{p0:{field:["B06046"],hand:["B06062"],deck:D},p1:{field:[R]}});const p=G.P[0],[h]=p.field,[ev]=p.hand;h.st="s";
     await w.FX.event(p,ev);
