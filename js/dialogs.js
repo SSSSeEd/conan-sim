@@ -247,3 +247,20 @@ async function verifySwap(p,zone,label){
   log(`[検証] ${p.name} の${label}: ${C(out).nm} → ${C(inn).nm}（山札と入れ替え）`,"n");
   if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:`入れ替え(${label})`,out:C(out).nm,cards:[C(inn).nm]});
 }
+// 検証モード（手札非公開）: 裏向きの手札をタップしたら、使うカードをまだ見えていないカードから選ぶ（選ばなければ裏向きのまま）
+async function verifyHand(p,x){
+  const [y]=await chooseStack(`【検証】${p.name}: 手札から使うカード`,`動画で場に出たカードを、まだ見えていないカードから選んでください。選ぶと手札のこの1枚がそのカードになり、ふつうに使えます。`,vfUnseen(p),{okLabel:"このカードにする"});
+  if(!y)return false;
+  vfReveal(p,x,y);log(`[検証] ${p.name} の手札の1枚は ${C(x).nm}`,"n");
+  if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:"手札から",cards:[C(x).nm]});
+  return true;
+}
+// 検証モード: 山札から公開して手札に加えたカード（サーチなど）。まだ見えていないカードから選んで手札へ（山札の枚数は1枚減る）
+async function verifyReveal(p){
+  const [y]=await chooseStack(`【検証】${p.name}: 公開して手札に加えるカード`,`山札から公開して手札に加えたカードを選んでください（効果の画面で候補に無かったときなど）。`,vfUnseen(p),{okLabel:"手札に加える"});
+  if(!y)return;
+  vfClaim(p,y,[]);p.deck.splice(p.deck.indexOf(y),1);y.st="a";p.hand.push(y);
+  log(`[検証] ${p.name} は山札から ${C(y).nm} を公開して手札に加えた`,"n");
+  if(G.rec&&G.rec.verify){G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:"公開して手札に",cards:[C(y).nm]});G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:C(y).nm,rev:1})}
+  if(!p.deck.length)checkDeck(p);
+}

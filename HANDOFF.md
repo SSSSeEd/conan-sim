@@ -92,3 +92,6 @@
 - 記録の `verify`: note・picks（選んだカード）・seq（popDeck で実際に山札から出た順。who/t/カード名）。決着前も毎ターン `conan-sim-verify-cur` に保存。検証タブの「検証データを書き出す」で {kind:"conan-sim-verify",games:[記録…]} のJSONになる。
 - FILEは架空のカード（`VF_DUMMY`、engine.js）。本物は p.vfPool に隠して中身を決めない（山札の枚数はふつうに減る）。ネクストヒントで手札に来たら `verifyHint` で中身を選ぶ。効果でFILEから出たものはターンの始め・リフレッシュ前に `vfFix` が vfPool から自動で決める。選ぶ画面の候補は山札＋vfPool（`vfUnseen`）。
 - 手札・証拠のカードを山札と入れ替える手動操作（`verifySwap`）。
+- 選ぶ画面は `chooseStack`（同じカードを束にして ×残り枚数）。
+- 手札が見えない動画（cfg.vfHidden、記録の verify.hidden=true）: draw() も手札に裏向き（VF_DUMMY）を置き、本物は vfPool。手札の裏向きをタップ→`verifyHand` で中身を選ぶ（場に出す・公開したとき）。初手・ドローの選択画面は出さない。分析では hidden の記録の手札は参考にしない。
+- 山札から公開して手札に加えたカード（効果の候補に vfPool のカードが出ないとき）は、デッキの手動操作「【検証】公開して手札に加える…」（`verifyReveal`）。

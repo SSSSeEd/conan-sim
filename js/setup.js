@@ -81,7 +81,7 @@ function showSetup(){document.documentElement.classList.remove("spectate");
     if(!a.d.partner||!a.d.caseN||!b.d.partner||!b.d.caseN||a.d.main.length<10||b.d.main.length<10){toast("デッキを確認してください");return}
     if(!verify&&[a,b].some((x,i)=>isCpu(i)&&!cpuReady(x.d))){toast("CPUのデッキは効果がすべて自動のものにしてください");return}
     const cfg={decks:[a.d,b.d],names:[document.getElementById("nm0").value||"あなた",document.getElementById("nm1").value||"相手"],cpu:document.getElementById("cpu1").checked,cpu0:document.getElementById("cpu0").checked,first:document.getElementById("first").value};
-    if(verify){cfg.verify=true;cfg.cpu=false;cfg.cpu0=false;cfg.note=verify.note;cfg.first=verify.first}
+    if(verify){cfg.verify=true;cfg.cpu=false;cfg.cpu0=false;cfg.note=verify.note;cfg.first=verify.first;cfg.vfHidden=!!verify.hidden}
     try{localStorage.setItem("conan-sim-setup",JSON.stringify({nm0:cfg.names[0],nm1:cfg.names[1],dk0:document.getElementById("dk0").value,dk1:document.getElementById("dk1").value,cpu1:cfg.cpu}))}catch(e){}
     startGame(cfg);
   };
@@ -305,15 +305,16 @@ function renderVerify(go){
   const B=document.getElementById("vfBox");if(!B)return;
   const all=verifyRecords();const fmt=s=>s?new Date(s).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
   const deckNm=i=>{const t=document.getElementById("dk"+i);if(!t)return"?";const d=parseDeckText(t.value);try{return deckLabel(d)}catch(e){return"?"}};
-  B.innerHTML=`<div class="hint">手札公開の対戦動画を、2人分を自分で操作して再現するモードです。初手・マリガン・毎ターンのドローで、山札（まだ見えていないカード）から次に来るカードを選べます（選ばなければランダム）。効果で引くときは、デッキの枚数をタップ→「【検証】次に来るカードを選ぶ…」。FILEには中身を決めない裏向きのカードが置かれ（山札の枚数はふつうに減ります）、ネクストヒントで手札に来たときに中身を選べます。手札・証拠のカードを入れ替えたいときは、デッキ・証拠の枚数をタップ→「【検証】…山札と入れ替える…」。<br>選んだカードと実際に出た順は自動で記録され、下の「検証データを書き出す」でまとめてファイルにできます。CPU・通常の対戦には影響しません。</div>
+  B.innerHTML=`<div class="hint">手札公開の対戦動画を、2人分を自分で操作して再現するモードです。初手・マリガン・毎ターンのドローで、山札（まだ見えていないカード）から次に来るカードを選べます（選ばなければランダム）。効果で引くときは、デッキの枚数をタップ→「【検証】次に来るカードを選ぶ…」。山札から公開して手札に加えたカード（効果の候補に無いとき）は「【検証】公開して手札に加える…」。手札が見えない動画では手札も裏向きになり、場に出すときや公開されたときに手札をタップして中身を選びます。FILEには中身を決めない裏向きのカードが置かれ（山札の枚数はふつうに減ります）、ネクストヒントで手札に来たときに中身を選べます。手札・証拠のカードを入れ替えたいときは、デッキ・証拠の枚数をタップ→「【検証】…山札と入れ替える…」。<br>選んだカードと実際に出た順は自動で記録され、下の「検証データを書き出す」でまとめてファイルにできます。CPU・通常の対戦には影響しません。</div>
    <div class="row">デッキ: 下側 <b>${esc(deckNm(0))}</b> ／ 上側 <b>${esc(deckNm(1))}</b>（「対戦」タブで選んだもの）</div>
    <div class="row"><input id="vnote" placeholder="再現元メモ（動画URL・時刻・プレイヤー名など）" style="flex:1;min-width:0" aria-label="再現元メモ"></div>
+   <div class="row"><label title="手札が映らない動画用。ドローした手札も中身を決めない裏向きになり、場に出すときに手札をタップして中身を選びます"><input type="checkbox" id="vhid"> 手札が見えない動画（手札は使うときに選ぶ）</label></div>
    <div class="row"><label>先攻: <select id="vfirst"><option value="0">下側</option><option value="1">上側</option></select></label>
     <button class="primary" id="vgo" style="font-size:14px;padding:8px 18px">検証モードで開始</button></div>
    <b>検証データ（${all.length}件）</b>
    <div class="reclist">${all.slice().reverse().map(r=>`<div class="meta">${r.unfinished?"（途中）":""}${fmt(r.start)}・${r.turns||r.verify.seq.slice(-1).map(e=>e.t)[0]||0}T・${esc(r.decks[0])} vs ${esc(r.decks[1])}${r.verify.note?"・"+esc(r.verify.note):""}</div>`).join("")||'<div class="meta">まだありません</div>'}</div>
    <div class="row"><button class="primary" id="vexp" ${all.length?"":"disabled"}>検証データを書き出す（JSON）</button><button id="vclr" ${all.some(r=>r.unfinished)?"":"disabled"}>途中の検証を消す</button></div>`;
-  document.getElementById("vgo").onclick=()=>go({note:document.getElementById("vnote").value.trim(),first:document.getElementById("vfirst").value});
+  document.getElementById("vgo").onclick=()=>go({note:document.getElementById("vnote").value.trim(),first:document.getElementById("vfirst").value,hidden:document.getElementById("vhid").checked});
   document.getElementById("vexp").onclick=()=>saveJson({kind:"conan-sim-verify",v:1,exported:new Date().toISOString(),games:verifyRecords()},`conan-sim-verify-${new Date().toISOString().slice(0,10)}.json`);
   document.getElementById("vclr").onclick=()=>{try{localStorage.removeItem(VF_CUR)}catch(e){}renderVerify(go)};
 }

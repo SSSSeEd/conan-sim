@@ -9,8 +9,10 @@ function checkDeck(p){ // デッキ0枚で即リフレッシュ
   if(window.FX&&FX.noRefEv(p))log(`　${opp(p).name} はリフレッシュによって証拠を得られない`,"n"); // 鮫崎島治 B05097
   else gainEvidence(opp(p),1);
 }
-function popDeck(p){if(G.over)return null;const x=p.deck.shift();if(x&&G.rec&&G.rec.verify)G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:G.vfFile?"（FILE）":C(x).nm});checkDeck(p);return x}
-function draw(p,n=1){const got=[];for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.hand.push(x);got.push(x)}}
+function popDeck(p){if(G.over)return null;const x=p.deck.shift();if(x&&G.rec&&G.rec.verify)G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:G.vfFile?(G.vfFile===1?"（FILE）":G.vfFile):C(x).nm});checkDeck(p);return x}
+function draw(p,n=1){const got=[];for(let i=0;i<n;i++){
+  if(p.vfHand){G.vfFile="（手札）";const x=popDeck(p);G.vfFile=0;if(x){p.vfPool.push(x);const d=inst(VF_DUMMY);p.hand.push(d);got.push(d)}continue} // 検証モード（手札非公開）: 手札も中身を決めない
+  const x=popDeck(p);if(x){x.st="a";p.hand.push(x);got.push(x)}}
   if(got.length)dl("draw",{who:p.idx,cards:dlCards(got),tag:G.turnNo===0?"初手・マリガン":""})}
 function gainEvidence(p,n=1){for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.ev.push(x)}}}
 function toFile(p,n=1){for(let i=0;i<n;i++){
@@ -79,7 +81,7 @@ function lose(p,why){win(opp(p),`${p.name} の敗北: ${why}`)}
 const REC_KEY="conan-sim-records",REC_MAX=100;
 // 検証モードのFILE: 山札から出たカードは裏向きのまま中身を決めず、架空のカード（VF_DUMMY）を置く。本物は p.vfPool（まだ見えていないカードの一部）。
 // ネクストヒントなどでFILEから出たときに中身を決める（人が選ぶ: dialogs.js verifyHint／選ばなければ vfPool から）
-const VF_DUMMY="VFILE";DB[VF_DUMMY]={n:VF_DUMMY,nm:"（FILEの裏向きカード）",t:"",lv:0,c:"",tx:"検証モードでFILEに置いた、中身を決めていないカード"};
+const VF_DUMMY="VFILE";DB[VF_DUMMY]={n:VF_DUMMY,nm:"（裏向きのカード）",t:"",lv:0,c:"",tx:"検証モードでFILE・手札に置いた、中身を決めていないカード"};
 const isVfDummy=x=>x&&x.n===VF_DUMMY;
 // 架空のカード x の中身を y（山札か vfPool のまだ見えていないカード）にする。山札から取ったときは、vfPool の1枚を山札のその位置へ（山札の枚数は変わらない）
 function vfReveal(p,x,y){
@@ -97,7 +99,7 @@ function vfClaim(p,y,keep){
 }
 // FILEの外に出た架空のカード（効果で手札・リムーブなどへ）の中身を、vfPool から決める
 function vfFix(p){
-  for(const z of [p.hand,p.rm,p.ev,p.deck,p.field])for(const x of z)if(isVfDummy(x)){vfReveal(p,x,null);log(`[検証] ${p.name} のFILEから出たカードは ${C(x).nm}（自動で決定）`,"n")}
+  for(const z of [p.vfHand?[]:p.hand,p.rm,p.ev,p.deck,p.field])for(const x of z)if(isVfDummy(x)){vfReveal(p,x,null);if(z!==p.deck)log(`[検証] ${p.name} の裏向きだったカードは ${C(x).nm}（自動で決定）`,"n")}
 }
 const VF_CUR="conan-sim-verify-cur"; // 検証モードの途中の記録（決着前でも毎ターン保存。決着したら通常の記録へ移る）
 const cardRef=x=>x?{n:x.n,nm:C(x).nm}:null;
@@ -191,12 +193,12 @@ async function startGame(cfg){
   G.first=cfg.first==="rand"?Math.floor(Math.random()*2):+cfg.first;
   G.rec={v:2,start:new Date().toISOString(),names:[...cfg.names],cpu:[!!cfg.cpu0,!!cfg.cpu],decks:cfg.decks.map(deckLabel),
     deckLists:cfg.decks.map(deckToText),first:G.first,log:[],acts:[],cpuVer:typeof CPU_VER==="string"?CPU_VER:null};
-  if(cfg.verify){G.rec.verify={note:cfg.note||"",picks:[],seq:[]};for(const p of G.P)p.vfPool=[]} // 検証モード（動画の再現）。note=再現元の動画URL・メモ、picks=選んで置いたカード、seq=実際に山札から出たカードの順（記録JSONに自動で残る。同じ配りの再現用）
+  if(cfg.verify){G.rec.verify={note:cfg.note||"",picks:[],seq:[]};G.rec.verify.hidden=!!cfg.vfHidden;for(const p of G.P){p.vfPool=[];if(cfg.vfHidden)p.vfHand=true}} // 検証モード（動画の再現）。note=再現元の動画URL・メモ、picks=選んで置いたカード、seq=実際に山札から出たカードの順（記録JSONに自動で残る。同じ配りの再現用）
   dlStart();
   G.turn=G.first;
   for(const p of G.P)p.level=caseLevel(p,p.idx===G.first);
   log(`先攻: ${G.P[G.first].name}`,"t");
-  for(const p of G.P){if(cfg.verify)await verifyArrange(p,5,"初手の5枚");draw(p,5)}
+  for(const p of G.P){if(cfg.verify&&!cfg.vfHidden)await verifyArrange(p,5,"初手の5枚");draw(p,5)}
   render();
   for(const i of [G.first,1-G.first]){const p=G.P[i];await mulligan(p)}
   for(const p of G.P)log(`${p.name}: パートナー ${C(p.partner).nm} / 事件 ${C(p.caseC).nm}（事件レベル${p.level}）`);
@@ -223,7 +225,7 @@ async function mulligan(p){
     const msg=P.k1&&P.k2?"1ターン目・2ターン目とも手札を使えます。":!P.k1?`⚠ 最初のターンに使えるカード（レベル${P.L1}以下）がありません。初手パスはかなり不利です。`:`⚠ 2回目のターンに使えるカード（レベル${P.L2}以下）がもう1枚ありません。`;
     back=await chooseCards(`${p.name}: マリガン（${P.fs?"先攻":"後攻"}）`,`【${P.fs?"先攻":"後攻"}】${p.name} は${P.fs?"先攻":"後攻"}です（${G.P[G.first].name} が先攻）。事件レベル ${p.level}。\nFILEは最初のターン${P.L1}枚、次のターン${P.L2}枚。${msg}\nデッキに戻すカードを選んでください（何枚でも、1回まで）。`,p.hand,{min:0,max:5,okLabel:"戻して引き直す",tag})}
   dl("mull",{who:p.idx,hand:dlCards(p.hand),back:dlCards(back)});
-  if(back.length){for(const x of back)detach(x);p.deck.push(...back);shuffle(p.deck);if(G.cfg.verify&&!G.sim)await verifyArrange(p,back.length,"マリガンで引き直す枚数");draw(p,back.length);log(`${p.name} はマリガンで${back.length}枚引き直した`)}
+  if(back.length){for(const x of back)detach(x);p.deck.push(...back);if(p.vfPool)vfFix(p);shuffle(p.deck);if(G.cfg.verify&&!G.cfg.vfHidden&&!G.sim)await verifyArrange(p,back.length,"マリガンで引き直す枚数");draw(p,back.length);log(`${p.name} はマリガンで${back.length}枚引き直した`)}
   else log(`${p.name} はマリガンしない`);
   render();
 }
@@ -238,7 +240,7 @@ async function beginTurn(){
   for(const x of p.field){if(x.st==="x"){if(!keep)x.st="s"}else if(!FX.noAutoWake(x))x.st="a";x.fresh=false}
   if(keep&&p.field.some(x=>x.st==="x"))log("怪盗キッドの効果でスタン状態のキャラは起き上がらない","n");
   const firstTurn=G.turnNo===1;
-  if(G.cfg.verify&&!G.sim){for(const q of G.P)vfFix(q);await verifyArrange(p,1,`${G.turnNo}ターン目のドロー`)}
+  if(G.cfg.verify&&!G.sim){for(const q of G.P)vfFix(q);if(!G.cfg.vfHidden)await verifyArrange(p,1,`${G.turnNo}ターン目のドロー`)}
   draw(p,1);
   toFile(p,firstTurn?1:2);
   if(G.rec&&G.rec.verify&&!G.sim)try{localStorage.setItem(VF_CUR,JSON.stringify({...G.rec,turns:G.turnNo}))}catch(e){}
@@ -306,7 +308,7 @@ async function nextHint(p){
   const top=[...p.file].reverse().find(x=>x!==p.partner);
   if(!top){toast("FILEにカードがない");return}
   recAct(p,"hint",null);
-  p.file.splice(p.file.indexOf(top),1);p.hand.push(top);if(isVfDummy(top))await verifyHint(p,top);noteFileHand(p);p.hinted=true;p.hintN=(p.hintN||0)+1;
+  p.file.splice(p.file.indexOf(top),1);p.hand.push(top);if(isVfDummy(top)&&!p.vfHand)await verifyHint(p,top);noteFileHand(p);p.hinted=true;p.hintN=(p.hintN||0)+1;
   log(`${p.name} はネクストヒント${p.hintN>1?`（このターン${p.hintN}回目）`:""}（FILE ${p.file.length}枚）。${p.cpu?"":C(top).nm+" を手札に"}`);
   render();
   if(p.cpu)return top;
