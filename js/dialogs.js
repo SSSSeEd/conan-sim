@@ -194,15 +194,36 @@ function feedbackPage(rec){
   });
 }
 
-// 検証モード（動画の再現）: 山札のまだ見ていないカードから、次に来るカードを選ぶ。選んだ順に山の上から並べる（選ばない分はそのまま）
+// 検証モード（動画の再現）: まだ見えていないカード＝山札＋FILEの裏向き（vfPool）。並びはレベル→名前
+function vfUnseen(p){return [...p.deck,...(p.vfPool||[])].sort((a,b)=>(C(a).lv||0)-(C(b).lv||0)||C(a).nm.localeCompare(C(b).nm,"ja"))}
+// 山札の上に次に来るカードを選んで並べる（タップした順に上から。選ばない分はそのまま）
 async function verifyArrange(p,n,what){
   if(!p.deck.length||n<1)return;
-  const sorted=[...p.deck].sort((a,b)=>(C(a).lv||0)-(C(b).lv||0)||C(a).nm.localeCompare(C(b).nm,"ja"));
-  const pick=await chooseCards(`【検証】${p.name}: ${what}`,`山札（${p.deck.length}枚）から、次に来るカードを選んでください（最大${n}枚）。タップした順に上から並びます。選ばなかった分はランダムのままです。`,sorted,{min:0,max:n,okLabel:"この順で置く"});
+  const pick=await chooseCards(`【検証】${p.name}: ${what}`,`まだ見えていないカード（${p.deck.length+(p.vfPool||[]).length}枚）から、次に来るカードを選んでください（最大${n}枚）。タップした順に山札の上に並びます。選ばなかった分はランダムのままです。`,vfUnseen(p),{min:0,max:n,okLabel:"この順で置く"});
   if(!pick.length)return;
+  for(const x of pick)vfClaim(p,x,pick);
   for(const x of pick)p.deck.splice(p.deck.indexOf(x),1);
   p.deck.unshift(...pick);
   const names=pick.map(x=>C(x).nm);
   log(`[検証] ${p.name} の山札の上: ${names.join(" → ")}`,"n");
   if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what,cards:names});
+}
+// ネクストヒントでFILEの架空のカードが手札に来たとき、中身を選ぶ（選ばなければランダム）
+async function verifyHint(p,x){
+  const [y]=await chooseCards(`【検証】${p.name}: ネクストヒントで手札に来たカード`,`FILEの裏向きのカードの中身を、まだ見えていないカードから選んでください（選ばなければランダム）。`,vfUnseen(p),{min:0,max:1,okLabel:"これにする"});
+  vfReveal(p,x,y||null);
+  if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:"ネクストヒント",cards:[C(x).nm],chosen:!!y});
+}
+// 手札・証拠のカード1枚を、まだ見えていないカード1枚と入れ替える（外したカードは取ったカードがあった山札の位置へ）
+async function verifySwap(p,zone,label){
+  if(!zone.length||!p.deck.length)return;
+  const [out]=await chooseCards(`【検証】${p.name}: ${label}から外すカード`,`まだ見えていないカードと入れ替える1枚を選んでください。`,zone.filter(x=>x!==p.partner&&!isVfDummy(x)),{min:0,max:1,okLabel:"次へ"});
+  if(!out)return;
+  const [inn]=await chooseCards(`【検証】${p.name}: ${label}に入れるカード`,`${C(out).nm} の代わりに${label}に入れる1枚を選んでください。`,vfUnseen(p),{min:0,max:1,okLabel:"入れ替える"});
+  if(!inn)return;
+  vfClaim(p,inn,[]);
+  const di=p.deck.indexOf(inn),zi=zone.indexOf(out);
+  resetMods(out);resetMods(inn);p.deck[di]=out;zone[zi]=inn;
+  log(`[検証] ${p.name} の${label}: ${C(out).nm} → ${C(inn).nm}（山札と入れ替え）`,"n");
+  if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:`入れ替え(${label})`,out:C(out).nm,cards:[C(inn).nm]});
 }

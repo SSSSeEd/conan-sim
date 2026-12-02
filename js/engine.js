@@ -2,17 +2,20 @@
 // ================= ゲーム処理 =================
 function checkDeck(p){ // デッキ0枚で即リフレッシュ
   if(p.deck.length>0||G.over)return;
+  if(p.vfPool)vfFix(p);
   if(p.rm.length===0){lose(p,"リフレッシュできない（リムーブエリア0枚）");return}
   p.deck=shuffle(p.rm.splice(0));p.refreshed=true;
   log(`${p.name} がリフレッシュ（デッキ${p.deck.length}枚）。${opp(p).name} は証拠を1つ得る`,"w");
   if(window.FX&&FX.noRefEv(p))log(`　${opp(p).name} はリフレッシュによって証拠を得られない`,"n"); // 鮫崎島治 B05097
   else gainEvidence(opp(p),1);
 }
-function popDeck(p){if(G.over)return null;const x=p.deck.shift();if(x&&G.rec&&G.rec.verify)G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:C(x).nm});checkDeck(p);return x}
+function popDeck(p){if(G.over)return null;const x=p.deck.shift();if(x&&G.rec&&G.rec.verify)G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:G.vfFile?"（FILE）":C(x).nm});checkDeck(p);return x}
 function draw(p,n=1){const got=[];for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.hand.push(x);got.push(x)}}
   if(got.length)dl("draw",{who:p.idx,cards:dlCards(got),tag:G.turnNo===0?"初手・マリガン":""})}
 function gainEvidence(p,n=1){for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.ev.push(x)}}}
-function toFile(p,n=1){for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.file.push(x)}}}
+function toFile(p,n=1){for(let i=0;i<n;i++){
+  if(p.vfPool){G.vfFile=1;const x=popDeck(p);G.vfFile=0;if(x){p.vfPool.push(x);p.file.push(inst(VF_DUMMY))}continue} // 検証モード: FILEには架空のカード、本物は vfPool に隠す（山札の枚数はふつうに減る）
+  const x=popDeck(p);if(x){x.st="a";p.file.push(x)}}}
 function resetMods(x){x.lockBy=null;x.trA=null;x.trD=null;x.tmpAb=null;x.negT=0;x.apM=0;x.apT=0;x.apC=0;x.apA=0;x.lvT=0;x.lpM=0;x.lpT=0;x.kw=[];x.nmT=null;x.viaAb=false;x.fresh=false;x.st="a";x.tauntT=0;x.bondAll=0}
 function removeCard(x,why,opt={}){ // リムーブエリアへ（現場からなら離れたときの効果を予約）
   const p=ownerOf(x);if(!p)return;const wasField=p.field.includes(x);const st=x.st;
@@ -74,6 +77,28 @@ function lose(p,why){win(opp(p),`${p.name} の敗北: ${why}`)}
 
 // ===== 対戦記録（将来のフィードバック機能用に、行動とその時に選べた選択肢を残す） =====
 const REC_KEY="conan-sim-records",REC_MAX=100;
+// 検証モードのFILE: 山札から出たカードは裏向きのまま中身を決めず、架空のカード（VF_DUMMY）を置く。本物は p.vfPool（まだ見えていないカードの一部）。
+// ネクストヒントなどでFILEから出たときに中身を決める（人が選ぶ: dialogs.js verifyHint／選ばなければ vfPool から）
+const VF_DUMMY="VFILE";DB[VF_DUMMY]={n:VF_DUMMY,nm:"（FILEの裏向きカード）",t:"",lv:0,c:"",tx:"検証モードでFILEに置いた、中身を決めていないカード"};
+const isVfDummy=x=>x&&x.n===VF_DUMMY;
+// 架空のカード x の中身を y（山札か vfPool のまだ見えていないカード）にする。山札から取ったときは、vfPool の1枚を山札のその位置へ（山札の枚数は変わらない）
+function vfReveal(p,x,y){
+  if(!y||!p.vfPool.includes(y)&&!p.deck.includes(y))y=p.vfPool[p.vfPool.length-1];
+  if(!y)return;
+  if(p.vfPool.includes(y))p.vfPool.splice(p.vfPool.indexOf(y),1);
+  else{const z=p.vfPool.pop();p.deck[p.deck.indexOf(y)]=z}
+  x.n=y.n;
+}
+// y を山札に入れる（vfPool にあれば、keep にない山札の1枚と入れ替える）
+function vfClaim(p,y,keep){
+  if(!p.vfPool||!p.vfPool.includes(y))return;
+  const cand=p.deck.filter(z=>!keep.includes(z));const z=cand[Math.floor(Math.random()*cand.length)];if(!z)return;
+  p.vfPool[p.vfPool.indexOf(y)]=z;p.deck[p.deck.indexOf(z)]=y;
+}
+// FILEの外に出た架空のカード（効果で手札・リムーブなどへ）の中身を、vfPool から決める
+function vfFix(p){
+  for(const z of [p.hand,p.rm,p.ev,p.deck,p.field])for(const x of z)if(isVfDummy(x)){vfReveal(p,x,null);log(`[検証] ${p.name} のFILEから出たカードは ${C(x).nm}（自動で決定）`,"n")}
+}
 const VF_CUR="conan-sim-verify-cur"; // 検証モードの途中の記録（決着前でも毎ターン保存。決着したら通常の記録へ移る）
 const cardRef=x=>x?{n:x.n,nm:C(x).nm}:null;
 function deckLabel(d){const c=C({n:d.caseN});return `${C({n:d.partner}).nm}／${c.c||""}`}
@@ -166,7 +191,7 @@ async function startGame(cfg){
   G.first=cfg.first==="rand"?Math.floor(Math.random()*2):+cfg.first;
   G.rec={v:2,start:new Date().toISOString(),names:[...cfg.names],cpu:[!!cfg.cpu0,!!cfg.cpu],decks:cfg.decks.map(deckLabel),
     deckLists:cfg.decks.map(deckToText),first:G.first,log:[],acts:[],cpuVer:typeof CPU_VER==="string"?CPU_VER:null};
-  if(cfg.verify)G.rec.verify={note:cfg.note||"",picks:[],seq:[]}; // 検証モード（動画の再現）。note=再現元の動画URL・メモ、picks=選んで置いたカード、seq=実際に山札から出たカードの順（記録JSONに自動で残る。同じ配りの再現用）
+  if(cfg.verify){G.rec.verify={note:cfg.note||"",picks:[],seq:[]};for(const p of G.P)p.vfPool=[]} // 検証モード（動画の再現）。note=再現元の動画URL・メモ、picks=選んで置いたカード、seq=実際に山札から出たカードの順（記録JSONに自動で残る。同じ配りの再現用）
   dlStart();
   G.turn=G.first;
   for(const p of G.P)p.level=caseLevel(p,p.idx===G.first);
@@ -213,7 +238,7 @@ async function beginTurn(){
   for(const x of p.field){if(x.st==="x"){if(!keep)x.st="s"}else if(!FX.noAutoWake(x))x.st="a";x.fresh=false}
   if(keep&&p.field.some(x=>x.st==="x"))log("怪盗キッドの効果でスタン状態のキャラは起き上がらない","n");
   const firstTurn=G.turnNo===1;
-  if(G.cfg.verify&&!G.sim)await verifyArrange(p,1+(firstTurn?1:2),`${G.turnNo}ターン目のオートフェイズ（①ドロー ②以降FILE）`);
+  if(G.cfg.verify&&!G.sim){for(const q of G.P)vfFix(q);await verifyArrange(p,1,`${G.turnNo}ターン目のドロー`)}
   draw(p,1);
   toFile(p,firstTurn?1:2);
   if(G.rec&&G.rec.verify&&!G.sim)try{localStorage.setItem(VF_CUR,JSON.stringify({...G.rec,turns:G.turnNo}))}catch(e){}
@@ -281,7 +306,7 @@ async function nextHint(p){
   const top=[...p.file].reverse().find(x=>x!==p.partner);
   if(!top){toast("FILEにカードがない");return}
   recAct(p,"hint",null);
-  p.file.splice(p.file.indexOf(top),1);p.hand.push(top);noteFileHand(p);p.hinted=true;p.hintN=(p.hintN||0)+1;
+  p.file.splice(p.file.indexOf(top),1);p.hand.push(top);if(isVfDummy(top))await verifyHint(p,top);noteFileHand(p);p.hinted=true;p.hintN=(p.hintN||0)+1;
   log(`${p.name} はネクストヒント${p.hintN>1?`（このターン${p.hintN}回目）`:""}（FILE ${p.file.length}枚）。${p.cpu?"":C(top).nm+" を手札に"}`);
   render();
   if(p.cpu)return top;

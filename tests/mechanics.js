@@ -12,6 +12,16 @@ module.exports=[
     assert.ok(r.seq.length>=10&&r.seq.every(e=>e.c&&e.who!=null),"出たカードの順が残る");
     assert.deepStrictEqual(r.seq.slice(0,2).map(e=>e.c),r.picks[0].cards,"先頭に置いたカードが最初に引かれる");
     await H.play(w,{decks:[d,d]},{maxTurns:2});assert.strictEqual(w.__G().rec.verify,undefined)}],
+  ["検証モード: FILEには架空のカードが置かれ、山札の枚数はふつうに減る。ネクストヒントで出たら本物になり、カードの総数は変わらない",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    await H.play(w,{decks:[d,d],verify:true,first:"0"},{maxTurns:3});
+    const G=w.__G(),p=G.P.find(q=>q.file.some(x=>x.n==="VFILE"));assert.ok(p,"FILEに架空のカードがある");const tot=()=>p.deck.length+p.hand.length+p.file.length+p.rm.length+p.ev.length+p.field.length;
+    const dum=()=>p.file.filter(x=>x.n==="VFILE").length;
+    assert.ok(p.file.every(x=>x.n==="VFILE"||x===p.partner),"FILEは架空のカード");
+    assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length,"山札の枚数はふつうに減る");
+    const hand=p.hand.length;await w.nextHint(p);
+    assert.strictEqual(p.hand.length,hand+1);assert.ok(p.hand.every(x=>x.n!=="VFILE"),"手札に来たら中身が決まる");
+    assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length)}],
   ["かみなり斬り: AP8000以下をリムーブし、レベル8以上の［YAIBA］にセット、デッキの上3枚をリムーブ。鉄刃 B06046 はセットされてアクティブに",async w=>{
     const G=board(w,{p0:{field:["B06046"],hand:["B06062"],deck:D},p1:{field:[R]}});const p=G.P[0],[h]=p.field,[ev]=p.hand;h.st="s";
     await w.FX.event(p,ev);
