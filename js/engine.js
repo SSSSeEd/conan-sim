@@ -463,7 +463,7 @@ async function contact(p,a,d){ // p=ターンプレイヤー(攻撃側)
   G.contact=null;
   if(won){await cutin(ct.d,"リムーブ！",`${C(ct.a).nm} AP${A} ≧ ${C(ct.d).nm} AP${D}`,{who:p,ms:1100});
     if(ct.safe===ct.d||ct.d.cSafe)log(`　${C(ct.d).nm} はこのコンタクトによってリムーブされない`,"n");
-    else{removeCard(ct.d,"コンタクト",{by:p});render();await FX.contactWin(p,ct.a,ct.d)}}
+    else{removeCard(ct.d,"コンタクト",{by:p});render();await FX.contactWin(p,ct.a,ct.d,A)}}
   else{await cutin(ct.d,"防いだ！",`${C(ct.a).nm} AP${A} ＜ ${C(ct.d).nm} AP${D}`,{who:o,ms:1100});log("　アクションした側のAPが低いので何も起きない","n")}
   render();await runQueue();
 }

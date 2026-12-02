@@ -105,12 +105,12 @@ const FX={
   // 自分のメインフェイズ開始時（沖矢昴 B05072・勝又力 B05075）
   async mainStart(p){if(!G||G.over)return;for(const y of p.field.slice()){const d=def(y);if(d&&d.mainStart&&p.field.includes(y))await fxIf(p,y,"メインフェイズ開始時",()=>d.mainStart(p,y))}render();await runQueue()},
   async actionEnd(p,actor){actor.apA=0;for(const y of opp(p).field)y.cSafe=false;const d=def(actor);if(d&&d.actionEnd&&p.field.includes(actor))await fxIf(p,actor,"アクション終了時",()=>d.actionEnd(p,actor));await runQueue()},
-  async contactWin(p,winner,victim){if(winner.kw.includes("勝利ドロー")&&p.field.includes(winner))drawN(p,1);
+  async contactWin(p,winner,victim,apAt){if(winner.kw.includes("勝利ドロー")&&p.field.includes(winner))drawN(p,1);
     if(winner.kw.includes("勝利ドロー1")&&p.field.includes(winner)&&!turnCount(winner,"cwd1")){useTurn(winner,"cwd1");log(`　${C(winner).nm}（鈴木園子が与えた能力）`,"n");drawN(p,1)} // 鈴木園子 B07063 // 工藤新一NYの事件 B10100P が与えた「コンタクトでリムーブしたとき1枚引く」
     if(winner.cwLook===G.turnNo&&!turnCount(winner,"cwLook")&&p.field.includes(winner)){useTurn(winner,"cwLook"); // 狙われた唇 B10101 が与えた「相手のキャラをコンタクトでリムーブしたとき、上から4枚見て〚突撃〛のキャラを手札に」
       log(`　${C(winner).nm}（狙われた唇が与えた能力）`,"n");await lookTop(p,4,y=>isChar(y)&&/〚突撃〛/.test(C(y).f||""),{max:1,title:"手札に加える〚突撃〛を持つキャラ"})}
     const d=def(winner);if(d&&d.contactWin&&p.field.includes(winner))await fxIf(p,winner,"コンタクト",()=>d.contactWin(p,winner,victim));
-    for(const y of p.field.slice()){const e=def(y);if(e&&e.onAllyContactWin&&p.field.includes(y))await fxIf(p,y,"コンタクト",()=>e.onAllyContactWin(p,y,winner,victim))}},
+    for(const y of p.field.slice()){const e=def(y);if(e&&e.onAllyContactWin&&p.field.includes(y))await fxIf(p,y,"コンタクト",()=>e.onAllyContactWin(p,y,winner,victim,apAt))}},
   async endTurn(p){for(const y of p.field.filter(y=>y.kw.includes("終了時デッキの下")))toDeckBottom(y); // 目暮十三 PR181 が与えた能力
     for(const y of p.field.filter(y=>y.kw.includes("終了時リムーブ")))removeCard(y,"効果",{by:p,effect:true}); // 黒田兵衛 B03089 が与えた能力
     for(const y of p.field.filter(y=>y.kw.includes("終了時手札")))toHandFromField(y); // 園子のアブない夏物語 が与えた能力
