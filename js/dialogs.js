@@ -197,12 +197,12 @@ function feedbackPage(rec){
 // 検証モード（動画の再現）: まだ見えていないカード＝山札＋FILEの裏向き（vfPool）。並びはレベル→名前
 function vfUnseen(p){return [...p.deck,...(p.vfPool||[])].sort((a,b)=>(C(a).lv||0)-(C(b).lv||0)||C(a).nm.localeCompare(C(b).nm,"ja"))}
 // 同じカードを1つの束に重ねて選ぶ画面（検証モード用）。束をタップすると1枚ずつ取り、上の「選んだ順」をタップで戻す。返り値は選んだ順のカード
-function chooseStack(title,body,cards,{max=1,okLabel="決定"}={}){
+function chooseStack(title,body,cards,{max=1,okLabel="決定",outside=null,pre=[]}={}){
   const groups=[];const byN=new Map();
   for(const x of cards){let g=byN.get(x.n);if(!g){g={n:x.n,all:[]};byN.set(x.n,g);groups.push(g)}g.all.push(x)}
   return modal((m,done)=>{
-    m.insertAdjacentHTML("beforeend",`<div class="mt">${esc(title)}</div>${body?`<div class="mb">${hl(body)}</div>`:""}<div class="vpick"><span class="meta">選んだ順:</span><div class="cards"></div></div><div class="cards vstacks"></div><div class="opts"></div>`);
-    m.classList.add("choosing");const sel=[];const pickBox=m.querySelector(".vpick .cards"),box=m.querySelector(".vstacks");
+    m.insertAdjacentHTML("beforeend",`<div class="mt">${esc(title)}</div>${body?`<div class="mb">${hl(body)}</div>`:""}<div class="vpick"><span class="meta">選んだ順:</span><div class="cards"></div></div><div class="cards vstacks"></div>${outside?'<div class="row" style="margin-top:8px"><input class="vout" placeholder="デッキに無いカードを名前で探す（デッキ未公開の動画用）" style="flex:1;min-width:0" aria-label="デッキに無いカードを探す"></div><div class="addres vres"></div>':""}<div class="opts"></div>`);
+    m.classList.add("choosing");const sel=pre.filter(x=>cards.includes(x));const pickBox=m.querySelector(".vpick .cards"),box=m.querySelector(".vstacks");
     const ok=document.createElement("button");ok.className="primary";
     const upd=()=>{
       pickBox.innerHTML="";sel.forEach((x,i)=>{const el=cardEl(x);el.classList.add("sel");el.insertAdjacentHTML("beforeend",`<span class="ordn">${i+1}</span>`);el.onclick=()=>{sel.splice(i,1);upd()};pickBox.appendChild(el)});
@@ -214,12 +214,24 @@ function chooseStack(title,body,cards,{max=1,okLabel="決定"}={}){
       ok.disabled=false;ok.textContent=`${okLabel}（${sel.length}/${max}）`};
     ok.onclick=()=>done(sel.slice());m.querySelector(".opts").appendChild(ok);
     const n=document.createElement("button");n.textContent="選ばない";n.onclick=()=>done([]);m.querySelector(".opts").appendChild(n);upd();
+    if(outside){const inp=m.querySelector(".vout"),res=m.querySelector(".vres"); // 名前で探して「デッキに無いカード」を入れる（呼び出し側が山札の1枚と差し替えて画面を開き直す）
+      inp.oninput=()=>{const q=inp.value.trim();res.innerHTML="";if(!q)return;const seen=new Set(),hit=[];
+        for(const k of window.CARD_DB){if(k.t!=="キャラ"&&k.t!=="イベント"||seen.has(k.i)||!k.nm.includes(q)||!canPlayColor(k,outside))continue;seen.add(k.i);hit.push(k)}
+        for(const k of hit.slice(0,12)){const b=document.createElement("button");b.textContent=`${k.t==="キャラ"?"Lv"+k.lv:"イベント"} ${k.nm}${k.ap!=null?" AP"+k.ap:""}（${k.c}）`;b.title=(k.hr||k.f||"").slice(0,120);b.onclick=()=>done({outside:k,sel:sel.slice()});res.appendChild(b)}
+        if(hit.length>12)res.insertAdjacentHTML("beforeend",`<div class="meta">ほか${hit.length-12}件。名前をもう少し入力してください</div>`)}}
   });
+}
+// まだ見えていないカードから選ぶ（デッキに無いカードを探して足せる）。足したカードは選んだ状態で開き直す
+async function pickUnseen(p,title,body,opt){
+  let pre=[];
+  for(;;){const r=await chooseStack(title,body,vfUnseen(p),{...opt,outside:p,pre});
+    if(!r||!r.outside)return r;
+    const x=vfAddOutside(p,r.outside,r.sel);pre=r.sel.filter(y=>p.deck.includes(y)||(p.vfPool||[]).includes(y));if(x&&pre.length<(opt.max||1))pre.push(x)}
 }
 // 山札の上に次に来るカードを選んで並べる（タップした順に上から。選ばない分はそのまま）
 async function verifyArrange(p,n,what){
   if(!p.deck.length||n<1)return;
-  const pick=await chooseStack(`【検証】${p.name}: ${what}`,`まだ見えていないカード（${p.deck.length+(p.vfPool||[]).length}枚）から、次に来るカードを選んでください（最大${n}枚）。タップした順に山札の上に並びます（同じカードは重ねてあり、×は残りの枚数）。選ばなかった分はランダムのままです。`,vfUnseen(p),{max:n,okLabel:"この順で置く"});
+  const pick=await pickUnseen(p,`【検証】${p.name}: ${what}`,`まだ見えていないカード（${p.deck.length+(p.vfPool||[]).length}枚）から、次に来るカードを選んでください（最大${n}枚）。タップした順に山札の上に並びます（同じカードは重ねてあり、×は残りの枚数）。選ばなかった分はランダムのままです。`,{max:n,okLabel:"この順で置く"});
   if(!pick.length)return;
   for(const x of pick)vfClaim(p,x,pick);
   for(const x of pick)p.deck.splice(p.deck.indexOf(x),1);
@@ -230,7 +242,7 @@ async function verifyArrange(p,n,what){
 }
 // ネクストヒントでFILEの架空のカードが手札に来たとき、中身を選ぶ（選ばなければランダム）
 async function verifyHint(p,x){
-  const [y]=await chooseStack(`【検証】${p.name}: ネクストヒントで手札に来たカード`,`FILEの裏向きのカードの中身を、まだ見えていないカードから選んでください（選ばなければランダム）。`,vfUnseen(p),{okLabel:"これにする"});
+  const [y]=await pickUnseen(p,`【検証】${p.name}: ネクストヒントで手札に来たカード`,`FILEの裏向きのカードの中身を、まだ見えていないカードから選んでください（選ばなければランダム）。`,{okLabel:"これにする"});
   vfReveal(p,x,y||null);
   if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:"ネクストヒント",cards:[C(x).nm],chosen:!!y});
 }
@@ -239,7 +251,7 @@ async function verifySwap(p,zone,label){
   if(!zone.length||!p.deck.length)return;
   const [out]=await chooseCards(`【検証】${p.name}: ${label}から外すカード`,`まだ見えていないカードと入れ替える1枚を選んでください。`,zone.filter(x=>x!==p.partner&&!isVfDummy(x)),{min:0,max:1,okLabel:"次へ"});
   if(!out)return;
-  const [inn]=await chooseStack(`【検証】${p.name}: ${label}に入れるカード`,`${C(out).nm} の代わりに${label}に入れる1枚を選んでください。`,vfUnseen(p),{okLabel:"入れ替える"});
+  const [inn]=await pickUnseen(p,`【検証】${p.name}: ${label}に入れるカード`,`${C(out).nm} の代わりに${label}に入れる1枚を選んでください。`,{okLabel:"入れ替える"});
   if(!inn)return;
   vfClaim(p,inn,[]);
   const di=p.deck.indexOf(inn),zi=zone.indexOf(out);
@@ -249,7 +261,7 @@ async function verifySwap(p,zone,label){
 }
 // 検証モード（手札非公開）: 裏向きの手札をタップしたら、使うカードをまだ見えていないカードから選ぶ（選ばなければ裏向きのまま）
 async function verifyHand(p,x){
-  const [y]=await chooseStack(`【検証】${p.name}: 手札から使うカード`,`動画で場に出たカードを、まだ見えていないカードから選んでください。選ぶと手札のこの1枚がそのカードになり、ふつうに使えます。`,vfUnseen(p),{okLabel:"このカードにする"});
+  const [y]=await pickUnseen(p,`【検証】${p.name}: 手札から使うカード`,`動画で場に出たカードを、まだ見えていないカードから選んでください。選ぶと手札のこの1枚がそのカードになり、ふつうに使えます。`,{okLabel:"このカードにする"});
   if(!y)return false;
   vfReveal(p,x,y);log(`[検証] ${p.name} の手札の1枚は ${C(x).nm}`,"n");
   if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:"手札から",cards:[C(x).nm]});
@@ -257,7 +269,7 @@ async function verifyHand(p,x){
 }
 // 検証モード: 山札から公開して手札に加えたカード（サーチなど）。まだ見えていないカードから選んで手札へ（山札の枚数は1枚減る）
 async function verifyReveal(p){
-  const [y]=await chooseStack(`【検証】${p.name}: 公開して手札に加えるカード`,`山札から公開して手札に加えたカードを選んでください（効果の画面で候補に無かったときなど）。`,vfUnseen(p),{okLabel:"手札に加える"});
+  const [y]=await pickUnseen(p,`【検証】${p.name}: 公開して手札に加えるカード`,`山札から公開して手札に加えたカードを選んでください（効果の画面で候補に無かったときなど）。`,{okLabel:"手札に加える"});
   if(!y)return;
   vfClaim(p,y,[]);p.deck.splice(p.deck.indexOf(y),1);y.st="a";p.hand.push(y);
   log(`[検証] ${p.name} は山札から ${C(y).nm} を公開して手札に加えた`,"n");
