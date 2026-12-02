@@ -433,3 +433,8 @@ html:not(.compact) .card.playable:hover,html:not(.compact) .card.ready:not(.s-s)
 .slots.drop-ev::after{content:"イベントは使うと効果が出ます";position:absolute;right:6px;top:-2px;font-size:10px;color:var(--manila)}
 @keyframes dropglow{50%{background:rgba(120,220,140,.28)}}
 @media (prefers-reduced-motion:reduce){.slot.drop{animation:none}}
+
+/* シグニファイア4: 1ターン1回の能力を使ったカードはグレーにして「使用済」を出す */
+.card.used{filter:grayscale(.85) brightness(.85)}
+.card .usedtag{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#33414d;color:#cfd8df;font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;white-space:nowrap;z-index:3}
+html.compact .card .usedtag{font-size:7.5px;bottom:14px;padding:0 3px}

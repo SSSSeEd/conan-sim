@@ -179,6 +179,8 @@ function renderGuide(){
     steps.push("③ 終わったら「ターン終了」");t=steps.join("　")}
   g.className=cls;g.innerHTML=`<b>${esc(h)}</b><span>${esc(t)}</span>`;
 }
+// 「ターン1」の能力を今のターンにすでに使ったか（見た目のグレー化用。読み取りだけ）
+function usedT1(p,x){try{return G.turn===p.idx&&FX.abilities(p,x).some(a=>a.turn1&&turnCount(x,a.key)>0)}catch(e){return false}}
 function sideEl(p,top){
   const s=document.createElement("section");s.className="side"+(top?" opp":" me")+(G.turn===p.idx?" active-turn":"");
   const showHand=!p.cpu&&(top?!G.cfg.cpu:true)||p.cpu&&G.showOppHand;
@@ -187,7 +189,7 @@ function sideEl(p,top){
   const box=el=>{const w=document.createElement("div");w.appendChild(el);sp.appendChild(w)};
   const ce=cardEl(p.caseC);if(p.solved)ce.insertAdjacentHTML("beforeend",'<span class="case-tag">解決編</span>');
   ce.onclick=()=>showDetail(p.caseC,true);box(ce);
-  if(p.pLoc==="area"){const pe=cardEl(p.partner);if(G.ui.act&&G.ui.act.a===p.partner)pe.classList.add("acting");if(!p.cpu&&G.turn===p.idx&&!G.over&&p.partner.st==="a")pe.classList.add("ready");pe.onclick=()=>showDetail(p.partner,true);box(pe)}
+  if(p.pLoc==="area"){const pe=cardEl(p.partner);if(G.ui.act&&G.ui.act.a===p.partner)pe.classList.add("acting");if(!p.cpu&&G.turn===p.idx&&!G.over&&p.partner.st==="a")pe.classList.add("ready");if(usedT1(p,p.partner)){pe.classList.add("used");pe.insertAdjacentHTML("beforeend",'<span class="usedtag">能力使用済</span>')}pe.onclick=()=>showDetail(p.partner,true);box(pe)}
   else{const d=document.createElement("div");d.className="slot";d.innerHTML='<span style="color:var(--ink-dim);font-size:11px;text-align:center">パートナー<br>FILE中</span>';sp.appendChild(d)}
   for(const x of p.pa){const e=cardEl(x);e.title="パートナーエリア";e.classList.add("in-pa");e.onclick=()=>showDetail(x,true);box(e)} // パートナーエリアに移ったキャラ・MR
   // 中: 現場
@@ -198,6 +200,7 @@ function sideEl(p,top){
     if(G.ui.act){if(G.ui.act.a===x)e.classList.add("acting");if(G.ui.act.t===x)e.classList.add("targeted")}
     if(human&&(canAct(x,p,"reason")||canAct(x,p,"chara")||canAct(x,p,"case")))e.classList.add("ready");
     if(G.ui.mode&&G.ui.mode.kind==="target"&&p!==cur()&&(x.st!=="a"||hitsActive(G.ui.mode.atk,cur(),x))&&!FX.noTarget(cur(),x))e.classList.add("tgt");
+    if(usedT1(p,x)){e.classList.add("used");e.insertAdjacentHTML("beforeend",'<span class="usedtag">能力使用済</span>')}
     e.onclick=()=>{
       if(G.ui.mode&&G.ui.mode.kind==="target"&&p!==cur()){const a=G.ui.mode.atk;G.ui.mode=null;act(()=>declareAction(cur(),a,x));return}
       showDetail(x,true)};
