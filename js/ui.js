@@ -142,6 +142,7 @@ function render(){
   document.getElementById("meSide").replaceChildren(sideEl(me,false));
   document.getElementById("board").classList.toggle("p1first",G.first===1);
   renderGuide();
+  document.documentElement.classList.toggle("targeting",!!(G.ui.mode&&G.ui.mode.kind==="target"));
   const T=document.getElementById("topbar");T.innerHTML="";
   const p=cur();
   T.insertAdjacentHTML("beforeend",`<h1>コナンTCG 卓上シミュレータ</h1><span class="phase">${G.over?"終了":`${G.turnNo}T ${esc(p.name)}`}</span>
@@ -179,6 +180,8 @@ function renderGuide(){
     steps.push("③ 終わったら「ターン終了」");t=steps.join("　")}
   g.className=cls;g.innerHTML=`<b>${esc(h)}</b><span>${esc(t)}</span>`;
 }
+// 「ターン1」の能力を今のターンにすでに使ったか（見た目のグレー化用。読み取りだけ）
+function usedT1(p,x){try{return G.turn===p.idx&&FX.abilities(p,x).some(a=>a.turn1&&turnCount(x,a.key)>0)}catch(e){return false}}
 function sideEl(p,top){
   const s=document.createElement("section");s.className="side"+(top?" opp":" me")+(G.turn===p.idx?" active-turn":"");
   const showHand=!p.cpu&&(top?!G.cfg.cpu:true)||p.cpu&&G.showOppHand;
@@ -187,7 +190,7 @@ function sideEl(p,top){
   const box=el=>{const w=document.createElement("div");w.appendChild(el);sp.appendChild(w)};
   const ce=cardEl(p.caseC);if(p.solved)ce.insertAdjacentHTML("beforeend",'<span class="case-tag">解決編</span>');
   ce.onclick=()=>showDetail(p.caseC,true);box(ce);
-  if(p.pLoc==="area"){const pe=cardEl(p.partner);if(G.ui.act&&G.ui.act.a===p.partner)pe.classList.add("acting");if(!p.cpu&&G.turn===p.idx&&!G.over&&p.partner.st==="a")pe.classList.add("ready");pe.onclick=()=>showDetail(p.partner,true);box(pe)}
+  if(p.pLoc==="area"){const pe=cardEl(p.partner);if(G.ui.act&&G.ui.act.a===p.partner)pe.classList.add("acting");if(!p.cpu&&G.turn===p.idx&&!G.over&&p.partner.st==="a")pe.classList.add("ready");if(usedT1(p,p.partner)){pe.classList.add("used");pe.insertAdjacentHTML("beforeend",'<span class="usedtag">能力使用済</span>')}pe.onclick=()=>showDetail(p.partner,true);box(pe)}
   else{const d=document.createElement("div");d.className="slot";d.innerHTML='<span style="color:var(--ink-dim);font-size:11px;text-align:center">パートナー<br>FILE中</span>';sp.appendChild(d)}
   for(const x of p.pa){const e=cardEl(x);e.title="パートナーエリア";e.classList.add("in-pa");e.onclick=()=>showDetail(x,true);box(e)} // パートナーエリアに移ったキャラ・MR
   // 中: 現場
@@ -198,11 +201,14 @@ function sideEl(p,top){
     if(G.ui.act){if(G.ui.act.a===x)e.classList.add("acting");if(G.ui.act.t===x)e.classList.add("targeted")}
     if(human&&(canAct(x,p,"reason")||canAct(x,p,"chara")||canAct(x,p,"case")))e.classList.add("ready");
     if(G.ui.mode&&G.ui.mode.kind==="target"&&p!==cur()&&(x.st!=="a"||hitsActive(G.ui.mode.atk,cur(),x))&&!FX.noTarget(cur(),x))e.classList.add("tgt");
+    if(usedT1(p,x)){e.classList.add("used");e.insertAdjacentHTML("beforeend",'<span class="usedtag">能力使用済</span>')}
     e.onclick=()=>{
       if(G.ui.mode&&G.ui.mode.kind==="target"&&p!==cur()){const a=G.ui.mode.atk;G.ui.mode=null;act(()=>declareAction(cur(),a,x));return}
       showDetail(x,true)};
     sl.appendChild(e)}
-  for(let i=p.field.length;i<5;i++){const d=document.createElement("div");d.className="slot";sl.appendChild(d)}
+  const hs=!p.cpu&&G.turn===p.idx&&!G.over&&_sel&&p.hand.includes(_sel)&&!playableReason(p,_sel,false)?C(_sel).t:null; // 手札を選んだとき、置ける場所を光らせる
+  if(hs==="イベント")sl.classList.add("drop-ev");
+  for(let i=p.field.length;i<5;i++){const d=document.createElement("div");d.className="slot"+(hs==="キャラ"?" drop":"");if(hs==="キャラ")d.dataset.drop="ここに登場";sl.appendChild(d)}
   // 右: 山札類（カードを置いた見た目）
   const inf=document.createElement("div");inf.className="pinfo";
   inf.innerHTML=`<div class="pname"><span class="ord">${G.first===p.idx?"先攻":"後攻"}</span>${esc(p.name)}${p.cpu?"（CPU）":""}</div>`;
@@ -235,7 +241,7 @@ function sideEl(p,top){
   if(showHand){const fan=!top&&document.documentElement.classList.contains("portrait"),hn=p.hand.length,
     hov=fan&&hn>1?Math.max(-50,Math.min(4,(window.innerWidth-48-hn*68)/(hn-1))):0;let hi=0;
    for(const x of p.hand){const e=cardEl(x);
-    if(fan){const k=hi-(hn-1)/2,sp=Math.min(4,18/Math.max(1,hn));e.style.setProperty("--r",(k*sp)+"deg");e.style.setProperty("--y",Math.min(14,k*k*1.6)+"px");if(hi)e.style.marginLeft=hov+"px"}hi++;if(G.turn===p.idx&&!p.cpu&&!playableReason(p,x,false))e.classList.add("playable");if(x===_sel)e.classList.add("sel");e.onclick=()=>showDetail(x,true);hd.appendChild(e)}}
+    if(fan){const k=hi-(hn-1)/2,sp=Math.min(4,18/Math.max(1,hn));e.style.setProperty("--r",(k*sp)+"deg");e.style.setProperty("--y",Math.min(14,k*k*1.6)+"px");if(hi)e.style.marginLeft=hov+"px"}hi++;if(G.turn===p.idx&&!p.cpu&&!G.over){if(!playableReason(p,x,false))e.classList.add("playable");else e.classList.add("unplayable")}if(x===_sel)e.classList.add("sel");e.onclick=()=>showDetail(x,true);hd.appendChild(e)}}
   else{const bk=document.createElement("div");bk.className="backs";bk.innerHTML=p.hand.map(()=>'<span class="back"></span>').join("")+`<span style="margin-left:6px">手札 ${p.hand.length}枚</span>`;hd.appendChild(bk)}
   s.append(sp,sl,inf,hd,fz);
   return s;

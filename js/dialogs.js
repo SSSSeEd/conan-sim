@@ -8,7 +8,7 @@ function hl(s){return esc(s).replace(/(【[^】]+】|〚[^〛]+〛)/g,'<span cla
 function modal(build){
   return new Promise(res=>{
     const bg=document.getElementById("modal-bg"),m=document.getElementById("modal");
-    m.innerHTML="";bg.hidden=false;document.documentElement.classList.add("modalopen");
+    m.innerHTML="";m.classList.remove("choosing");bg.hidden=false;document.documentElement.classList.add("modalopen");
     const done=v=>{bg.hidden=true;m.innerHTML="";document.documentElement.classList.remove("modalopen");res(v)};
     build(m,done);
     const f=m.querySelector("button");if(f)f.focus();
@@ -36,7 +36,7 @@ function askText(title,body,init){
 function chooseCards(title,body,cards,{min=0,max=1,okLabel="決定",faceUp=true,can=null,tag=null}={}){
   return modal((m,done)=>{
     m.insertAdjacentHTML("beforeend",`<div class="mt">${esc(title)}</div>${body?`<div class="mb">${hl(body)}</div>`:""}<div class="cards"></div><div class="opts"></div>`);
-    const sel=new Set();const box=m.querySelector(".cards");
+    m.classList.add("choosing");const sel=new Set();const box=m.querySelector(".cards");
     const ok=document.createElement("button");ok.className="primary";ok.textContent=okLabel;
     const upd=()=>{ok.disabled=sel.size<min||sel.size>max;ok.textContent=`${okLabel}（${sel.size}）`};
     for(const x of cards){const el=cardEl(x,{faceUp});

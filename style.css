@@ -33,12 +33,12 @@ h1{font-family:var(--f-display);font-weight:400;font-size:18px;margin:0;letter-s
 
 #app{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px;height:100%;min-height:0}
 @media (max-width:1100px){#app{grid-template-columns:minmax(0,1fr);height:auto}}
-#mid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:stretch;min-width:1040px;margin-inline:auto}
+#mid{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr);gap:10px;align-items:stretch;min-width:1040px;margin-inline:auto}
 #guide{background:var(--manila);color:var(--manila-ink);border-radius:6px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:13px;line-height:1.5}
 #guide b{font-family:var(--f-display);font-weight:400;font-size:15px}
 #guide.wait{background:#24384a;color:var(--ink)}
 #guide.target{background:var(--alert);color:#fff}
-#log{background:#0e1820;border:1px solid var(--line);border-radius:6px;padding:6px 10px;overflow-y:auto;font-size:13px;line-height:1.6;height:118px}
+#log{background:#0e1820;border:1px solid var(--line);border-radius:6px;padding:6px 10px;overflow-y:auto;font-size:13px;line-height:1.6;height:210px;resize:vertical;min-height:90px;max-height:60vh;word-break:break-all}
 #log div{padding-left:8px;border-left:3px solid transparent}
 #log .me{border-left-color:#4f8fe8}
 #log .op{border-left-color:var(--alert)}
@@ -166,7 +166,7 @@ html.compact #board{padding:4px;gap:6px;overflow:visible}
 html.compact #mid{grid-template-columns:minmax(0,1fr);min-width:0;gap:4px}
 html.compact #guide{padding:5px 8px;font-size:11px;line-height:1.4}
 html.compact #guide b{font-size:12px}
-html.compact #log{height:58px;font-size:11px;line-height:1.45;padding:3px 6px}
+html.compact #log{height:110px;font-size:11px;line-height:1.45;padding:3px 6px}
 html.compact .card{width:56px;height:77px;border-width:1.5px;border-radius:4px}
 html.compact .card.h{width:77px;height:56px}
 html.compact .hand .card{width:56px;height:77px}
@@ -414,3 +414,37 @@ html.portrait #peek .pkc .card{width:min(52vw,210px);height:calc(min(52vw,210px)
 #pubshow .psc .card.h{width:182px;height:130px}
 #pubshow .psc .card .nm{font-size:12px}
 #pubshow .tap{font-size:11px;color:rgba(255,255,255,.6)}
+
+/* シグニファイア1: 使えるカードだけ光らせ、使えない手札は暗くする */
+.card.playable{box-shadow:0 0 0 2px var(--ok),0 0 12px rgba(120,220,140,.55)}
+.card.unplayable:not(.sel){opacity:.5;filter:grayscale(.55) brightness(.8)}
+.card.ready{box-shadow:0 0 0 2px var(--ok),0 0 10px rgba(120,220,140,.45)}
+
+/* シグニファイア2: 触れる（使える）カードはホバーで浮き上がり影が深くなる */
+html:not(.compact) .card.playable:hover,html:not(.compact) .card.ready:not(.s-s):not(.s-x):hover,.card.tgt:not(.s-s):not(.s-x):hover{transform:translateY(-6px);box-shadow:0 10px 18px rgba(0,0,0,.6),0 0 0 2px var(--ok)}
+.card.tgt:hover{box-shadow:0 10px 18px rgba(0,0,0,.6),0 0 0 3px var(--alert)}
+.card.unplayable:hover,.card.used:hover{transform:none}
+@media (prefers-reduced-motion:reduce){.card:hover{transform:none!important}}
+
+/* シグニファイア3: 手札のカードを選ぶと、置ける場所だけ光る */
+.slot.drop{border:2px dashed var(--ok);background:rgba(120,220,140,.12);animation:dropglow 1.2s ease-in-out infinite;position:relative}
+.slot.drop::after{content:attr(data-drop);color:var(--ok);font-size:11px;font-weight:700}
+.slots.drop-ev{outline:2px dashed var(--manila);outline-offset:4px;border-radius:8px;position:relative}
+.slots.drop-ev::after{content:"イベントは使うと効果が出ます";position:absolute;right:6px;top:-2px;font-size:10px;color:var(--manila)}
+@keyframes dropglow{50%{background:rgba(120,220,140,.28)}}
+@media (prefers-reduced-motion:reduce){.slot.drop{animation:none}}
+
+/* シグニファイア4: 1ターン1回の能力を使ったカードはグレーにして「使用済」を出す */
+.card.used{filter:grayscale(.85) brightness(.85)}
+.card .usedtag{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#33414d;color:#cfd8df;font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;white-space:nowrap;z-index:3}
+html.compact .card .usedtag{font-size:7.5px;bottom:14px;padding:0 3px}
+
+/* シグニファイア5: 対象を選ぶ場面ではカーソルと枠の色が変わる */
+html.targeting .card.tgt{cursor:crosshair;border-color:var(--alert);box-shadow:0 0 0 3px rgba(224,88,79,.6),0 0 14px rgba(224,88,79,.6)}
+html.targeting .card:not(.tgt):not(.facedown){cursor:not-allowed;opacity:.65}
+html.targeting #topbar{box-shadow:inset 0 -3px 0 var(--alert)}
+#modal.choosing{border:2px solid var(--alert)}
+#modal.choosing .mt::before{content:"◎ 対象を選ぶ　";color:var(--alert)}
+#modal.choosing .card:not(.ng){cursor:crosshair}
+#modal.choosing .card:not(.ng):hover{border-color:var(--alert)}
+#modal.choosing .card.sel{border-color:var(--alert);box-shadow:0 0 0 3px rgba(224,88,79,.55)}
