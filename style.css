@@ -438,3 +438,13 @@ html:not(.compact) .card.playable:hover,html:not(.compact) .card.ready:not(.s-s)
 .card.used{filter:grayscale(.85) brightness(.85)}
 .card .usedtag{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#33414d;color:#cfd8df;font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;white-space:nowrap;z-index:3}
 html.compact .card .usedtag{font-size:7.5px;bottom:14px;padding:0 3px}
+
+/* シグニファイア5: 対象を選ぶ場面ではカーソルと枠の色が変わる */
+html.targeting .card.tgt{cursor:crosshair;border-color:var(--alert);box-shadow:0 0 0 3px rgba(224,88,79,.6),0 0 14px rgba(224,88,79,.6)}
+html.targeting .card:not(.tgt):not(.facedown){cursor:not-allowed;opacity:.65}
+html.targeting #topbar{box-shadow:inset 0 -3px 0 var(--alert)}
+#modal.choosing{border:2px solid var(--alert)}
+#modal.choosing .mt::before{content:"◎ 対象を選ぶ　";color:var(--alert)}
+#modal.choosing .card:not(.ng){cursor:crosshair}
+#modal.choosing .card:not(.ng):hover{border-color:var(--alert)}
+#modal.choosing .card.sel{border-color:var(--alert);box-shadow:0 0 0 3px rgba(224,88,79,.55)}

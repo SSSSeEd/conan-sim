@@ -142,6 +142,7 @@ function render(){
   document.getElementById("meSide").replaceChildren(sideEl(me,false));
   document.getElementById("board").classList.toggle("p1first",G.first===1);
   renderGuide();
+  document.documentElement.classList.toggle("targeting",!!(G.ui.mode&&G.ui.mode.kind==="target"));
   const T=document.getElementById("topbar");T.innerHTML="";
   const p=cur();
   T.insertAdjacentHTML("beforeend",`<h1>コナンTCG 卓上シミュレータ</h1><span class="phase">${G.over?"終了":`${G.turnNo}T ${esc(p.name)}`}</span>
