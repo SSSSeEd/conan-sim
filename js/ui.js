@@ -116,7 +116,11 @@ function pileMenu(p,kind){
       add("上から1枚をリムーブ",()=>{const x=popDeck(p);if(x){p.rm.push(x);log(`[手動] ${p.name} はデッキ上の ${C(x).nm} をリムーブ`,"n")}});
       add("シャッフル",()=>{shuffle(p.deck);log(`[手動] ${p.name} はデッキをシャッフル`,"n")});
       add("上から見る…",()=>setTimeout(()=>peekDeck(p),0));
+      if(G.cfg.verify)add("【検証】次に来るカードを選ぶ…",()=>setTimeout(()=>verifyArrange(p,5,"手動（効果で引くカードなど）").then(render),0));
+      if(G.cfg.verify)add("【検証】公開して手札に加える…",()=>setTimeout(()=>verifyReveal(p).then(render),0));
+      if(G.cfg.verify)add("【検証】手札のカードを山札と入れ替える…",()=>setTimeout(()=>verifySwap(p,p.hand,"手札").then(render),0));
     }
+    if(G.cfg.verify&&kind==="ev")add(`【検証】${label}のカードを山札と入れ替える…`,()=>setTimeout(()=>verifySwap(p,list,label).then(render),0));
     if(kind==="ev")add("一番上をリムーブ",()=>{const x=p.ev.pop();if(x){p.rm.push(x);log(`[手動] ${p.name} の証拠を1つリムーブ`,"n")}});
     const c=document.createElement("button");c.className="primary";c.textContent="閉じる";c.onclick=()=>done();o.appendChild(c);
   });
@@ -240,8 +244,8 @@ function sideEl(p,top){
   const hd=document.createElement("div");hd.className="hand";
   if(showHand){const fan=!top&&document.documentElement.classList.contains("portrait"),hn=p.hand.length,
     hov=fan&&hn>1?Math.max(-50,Math.min(4,(window.innerWidth-48-hn*68)/(hn-1))):0;let hi=0;
-   for(const x of p.hand){const e=cardEl(x);
-    if(fan){const k=hi-(hn-1)/2,sp=Math.min(4,18/Math.max(1,hn));e.style.setProperty("--r",(k*sp)+"deg");e.style.setProperty("--y",Math.min(14,k*k*1.6)+"px");if(hi)e.style.marginLeft=hov+"px"}hi++;if(G.turn===p.idx&&!p.cpu&&!G.over){if(!playableReason(p,x,false))e.classList.add("playable");else e.classList.add("unplayable")}if(x===_sel)e.classList.add("sel");e.onclick=()=>showDetail(x,true);hd.appendChild(e)}}
+   for(const x of p.hand){const e=cardEl(x,{faceUp:!isVfDummy(x)});if(isVfDummy(x))e.title="裏向きの手札（タップで中身を選ぶ）";
+    if(fan){const k=hi-(hn-1)/2,sp=Math.min(4,18/Math.max(1,hn));e.style.setProperty("--r",(k*sp)+"deg");e.style.setProperty("--y",Math.min(14,k*k*1.6)+"px");if(hi)e.style.marginLeft=hov+"px"}hi++;if(G.turn===p.idx&&!p.cpu&&!G.over){if(!playableReason(p,x,false))e.classList.add("playable");else e.classList.add("unplayable")}if(x===_sel)e.classList.add("sel");e.onclick=()=>isVfDummy(x)?verifyHand(p,x).then(ok=>{render();if(ok)showDetail(x,true)}):showDetail(x,true);hd.appendChild(e)}}
   else{const bk=document.createElement("div");bk.className="backs";bk.innerHTML=p.hand.map(()=>'<span class="back"></span>').join("")+`<span style="margin-left:6px">手札 ${p.hand.length}枚</span>`;hd.appendChild(bk)}
   s.append(sp,sl,inf,hd,fz);
   return s;
