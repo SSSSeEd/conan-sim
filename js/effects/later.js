@@ -38,7 +38,7 @@ DEF["1031"]={ // キール B09092
   hirameki:async o=>{millSelf(opp(o),4)}};
 DEF["1063"]={ // キャンティ PR292
   abilities:[{label:"スリープ＋デッキの上から3枚リムーブ: カットインを持つ【黒】が3枚以上ならレベル7以下をリムーブ",
-    can:(p,x)=>x.st==="a"&&p.deck.length>=3,aiCan:p=>p.deck.length>10&&oppHas(p,y=>lvOf(y)>=5&&lvOf(y)<=7),
+    can:(p,x)=>x.st==="a"&&p.deck.length>=3,aiCan:p=>p.deck.length>(ai2(p,"mill")?7:10)&&oppHas(p,y=>lvOf(y)>=(ai2(p,"mill")?3:5)&&lvOf(y)<=7),
     run:async(p,x)=>{sleepCost(x);const xs=millSelf(p,3);
       if(xs.filter(y=>C(y).ci&&hasColor(y,"黒")).length>=3)await rmChar(p,y=>y!==x&&lvLe(7)(y),"リムーブするキャラ（レベル7以下）");return true}}],
   cutin:async p=>{if(!myTurn(p))return;const t=await chooseChar(p,"スリープさせるキャラ",y=>y.st==="a");if(t)sleepC(t)}};
@@ -129,7 +129,7 @@ DEF["1113"]={ // 新出智明 B10054
 const ciBlack=y=>C(y).ci&&hasColor(y,"黒");
 DEF["1144"]={ // ヘルエンジェル B10089
   abilities:[{label:"デッキの上から3枚リムーブ: カットインを持つ【黒】が3枚以上なら、カットインを持つレベル8以上の【黒】に突撃",turn1:true,
-    can:p=>partnerIs(p,"黒")&&p.deck.length>=3,aiCan:p=>myTurn(p)&&p.deck.length>10&&p.field.some(y=>y.st==="a"&&ciBlack(y)&&lvOf(y)>=8),
+    can:p=>partnerIs(p,"黒")&&p.deck.length>=3,aiCan:p=>myTurn(p)&&p.deck.length>(ai2(p,"mill")?7:10)&&p.field.some(y=>y.st==="a"&&ciBlack(y)&&lvOf(y)>=8),
     run:async p=>{const xs=millSelf(p,3);if(xs.filter(ciBlack).length>=3){
       const t=await chooseChar(p,"突撃を与えるキャラ",y=>!isOpp(p,y)&&ciBlack(y)&&lvOf(y)>=8,{ai:cs=>cs.filter(y=>!isOpp(p,y)).slice(0,1)});if(t)giveKw(t,"突撃")}return true}}]};
 DEF["1145"]={ // ウォッカ B10090
@@ -258,7 +258,7 @@ DEF["1140"]={ // キャンティ＆コルン B10085
   partnerToo:true,
   onAllyCutin:async(p,self,mine)=>{if(!myTurn(p)||!mine)return;mine.apA=(mine.apA||0)+2000;log(`　${C(mine).nm} をコンタクト中AP＋2000`,"n")},
   abilities:[{label:"デッキの上から3枚リムーブ: カットインを持つ【黒】が3枚以上ならレベル9以下をリムーブし1枚引く",turn1:true,
-    can:p=>partnerIs(p,"黒")&&p.deck.length>=3,aiCan:p=>p.deck.length>10&&oppHas(p,y=>lvOf(y)>=6&&lvOf(y)<=9),
+    can:p=>partnerIs(p,"黒")&&p.deck.length>=3,aiCan:p=>p.deck.length>(ai2(p,"mill")?7:10)&&oppHas(p,y=>lvOf(y)>=(ai2(p,"mill")?3:6)&&lvOf(y)<=9),
     run:async p=>{if(millSelf(p,3).filter(ciBlack).length>=3){await rmChar(p,lvLe(9));drawN(p,1)}return true}}]};
 DEF["1082"]={ // 服部平蔵＆遠山銀司郎 B10021
   partnerToo:true,
