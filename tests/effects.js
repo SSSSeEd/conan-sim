@@ -897,6 +897,11 @@ module.exports=[
       await w.FX.contactWin(p,k,G.P[1].field[0]);
       if(bond){assert.strictEqual(k.st,"a");assert.ok(k.kw.includes("突撃［事件］"));assert.strictEqual(p.hand.length,h-1)}
       else{assert.strictEqual(k.st,"s","園子がいなければ発動しない");assert.strictEqual(p.hand.length,h)}}}],
+  ["京極真 B10037: 味方のAP10000以上がコンタクトで勝つとAP＋4000し、そのAPなら1枚引いてアクティブにできる（カットインで10000になった判定時のAPで見る）",async w=>{
+    const G=board(w,{p0:{field:["B10037",R],hand:[R,R]},p1:{field:[R]}});const p=G.P[0],[k,h]=p.field;k.st="s";const n=p.hand.length;
+    await w.FX.contactWin(p,h,G.P[1].field[0],10000);
+    assert.strictEqual(w.apOf(k),10000,"AP＋4000");assert.strictEqual(p.hand.length,n-1);
+    await w.FX.contactWin(p,k,G.P[1].field[0],10000);assert.strictEqual(k.kyWin,G.turnNo,"宣言条件（このターンに自分とのコンタクトで除去）")}],
   ["鈴木園子 B07063: AP7000以上のキャラがアクションすると、コンタクト勝利で1枚引く能力を与える",async w=>{
     const G=board(w,{p0:{field:["B07063","B04052"]}});const p=G.P[0],[x,y]=p.field;await w.FX.onAction(p,y,null);assert.ok(y.kw.includes("勝利ドロー1"));
     const h=p.hand.length;await w.FX.contactWin(p,y,G.P[1].field[0]||w.inst(R));assert.strictEqual(p.hand.length,h+1)}],
