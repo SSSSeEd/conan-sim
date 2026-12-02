@@ -887,6 +887,16 @@ module.exports=[
   ["阿笠博士 B01012: 能力で登場したレベル6以下の［少年探偵団］をアクティブにして迅速",async w=>{
     const G=board(w,{p0:{field:["B01012"],hand:["B01008"]}});const p=G.P[0];const y=p.hand[0];await w.ev("enterByEffect")(p,y,"s");
     assert.strictEqual(y.st,"a","スリープ状態で登場してもアクティブになる");assert.ok(y.kw.includes("迅速"))}],
+  ["阿笠博士 B01012: 1つの効果で複数の探偵団が登場したら、その中から1枚を選んでアクティブにする（最初に出た1体に固定しない）",async w=>{
+    const G=board(w,{p0:{field:["B01012"],hand:["B01008","B01008"]}});const p=G.P[0];const [a,b]=p.hand;
+    await w.ev("resolving")(async()=>{await w.ev("enterByEffect")(p,a,"a");await w.ev("enterByEffect")(p,b,"s")},p);
+    assert.strictEqual(b.st,"a","スリープで登場した方を選べる（AIはスリープ側を優先）");assert.ok(b.kw.includes("迅速"));assert.ok(!a.kw.includes("迅速"),"1枚だけ")}],
+  ["京極真 B06068: 【絆鈴木園子】コンタクトで相手をリムーブしたら、手札1枚リムーブでアクティブになり突撃［事件］（園子がいないと発動しない）",async w=>{
+    for(const bond of [true,false]){
+      const G=board(w,{p0:{field:bond?["B06068","B06069"]:["B06068"],hand:[R,R]},p1:{field:[R],ev:[R]}});const p=G.P[0],[k]=p.field;k.st="s";const h=p.hand.length;
+      await w.FX.contactWin(p,k,G.P[1].field[0]);
+      if(bond){assert.strictEqual(k.st,"a");assert.ok(k.kw.includes("突撃［事件］"));assert.strictEqual(p.hand.length,h-1)}
+      else{assert.strictEqual(k.st,"s","園子がいなければ発動しない");assert.strictEqual(p.hand.length,h)}}}],
   ["鈴木園子 B07063: AP7000以上のキャラがアクションすると、コンタクト勝利で1枚引く能力を与える",async w=>{
     const G=board(w,{p0:{field:["B07063","B04052"]}});const p=G.P[0],[x,y]=p.field;await w.FX.onAction(p,y,null);assert.ok(y.kw.includes("勝利ドロー1"));
     const h=p.hand.length;await w.FX.contactWin(p,y,G.P[1].field[0]||w.inst(R));assert.strictEqual(p.hand.length,h+1)}],
