@@ -419,3 +419,9 @@ html.portrait #peek .pkc .card{width:min(52vw,210px);height:calc(min(52vw,210px)
 .card.playable{box-shadow:0 0 0 2px var(--ok),0 0 12px rgba(120,220,140,.55)}
 .card.unplayable:not(.sel){opacity:.5;filter:grayscale(.55) brightness(.8)}
 .card.ready{box-shadow:0 0 0 2px var(--ok),0 0 10px rgba(120,220,140,.45)}
+
+/* シグニファイア2: 触れる（使える）カードはホバーで浮き上がり影が深くなる */
+html:not(.compact) .card.playable:hover,html:not(.compact) .card.ready:not(.s-s):not(.s-x):hover,.card.tgt:not(.s-s):not(.s-x):hover{transform:translateY(-6px);box-shadow:0 10px 18px rgba(0,0,0,.6),0 0 0 2px var(--ok)}
+.card.tgt:hover{box-shadow:0 10px 18px rgba(0,0,0,.6),0 0 0 3px var(--alert)}
+.card.unplayable:hover,.card.used:hover{transform:none}
+@media (prefers-reduced-motion:reduce){.card:hover{transform:none!important}}
