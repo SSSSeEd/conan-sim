@@ -74,6 +74,13 @@ module.exports=[
     T.push({parts:[{n:"B06004",where:"現場"},{n:"B09004",where:"手札"}],act:{kind:"hand",n:"B09004"}});
     try{const c=w.comboNow(p);assert.ok(c&&c.x.n==="B09004");
       T[0].parts[1].n="B99999";assert.strictEqual(w.comboNow(p),null,"手札にないカードなら無し")}finally{T.length=0}}],
+  ["検証モード: デッキに無いカードを足すと、山札のまだ見えていない1枚と差し替わり（枚数は同じ）、記録の verify.edits に残る",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    await H.play(w,{decks:[d,d],verify:true,first:"0"},{maxTurns:1});
+    const G=w.__G(),p=G.P[0],n=p.deck.length,keep=p.deck.slice(0,2),k=w.CARD_DB.find(c=>c.t==="キャラ"&&!d.main.includes(c.n)&&w.canPlayColor(c,p));
+    const x=w.vfAddOutside(p,k,keep);
+    assert.strictEqual(p.deck.length,n);assert.ok(p.deck.includes(x)&&x.n===k.n);assert.ok(keep.every(y=>p.deck.includes(y)),"選んだカードは外さない");
+    assert.strictEqual(G.rec.verify.edits[0].add,k.nm)}],
   ["現場を離れるキャラのセット札: リムーブされると全てリムーブエリアへ／detachだけで離れても漏れない／手札・デッキ底へ戻っても同様",async w=>{
     for(const how of ["rm","detach","hand","deckBottom"]){
       const G=board(w,{p0:{field:["B06046"],hand:["B06062"],deck:D},p1:{field:[R]}});const p=G.P[0],[h]=p.field,ev=p.hand.shift();

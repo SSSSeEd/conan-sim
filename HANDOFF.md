@@ -95,3 +95,4 @@
 - 選ぶ画面は `chooseStack`（同じカードを束にして ×残り枚数）。
 - 手札が見えない動画（cfg.vfHidden、記録の verify.hidden=true）: draw() も手札に裏向き（VF_DUMMY）を置き、本物は vfPool。手札の裏向きをタップ→`verifyHand` で中身を選ぶ（場に出す・公開したとき）。初手・ドローの選択画面は出さない。分析では hidden の記録の手札は参考にしない。
 - 山札から公開して手札に加えたカード（効果の候補に vfPool のカードが出ないとき）は、デッキの手動操作「【検証】公開して手札に加える…」（`verifyReveal`）。
+- デッキ未公開の動画: 選ぶ画面（`pickUnseen`）の下の「デッキに無いカードを名前で探す」で、`vfAddOutside`（engine.js）が山札のまだ見えていない1枚とランダムに差し替える。記録の verify.edits に {add, addN, out}。

@@ -101,6 +101,14 @@ function vfClaim(p,y,keep){
 function vfFix(p){
   for(const z of [p.vfHand?[]:p.hand,p.rm,p.ev,p.deck,p.field])for(const x of z)if(isVfDummy(x)){vfReveal(p,x,null);if(z!==p.deck)log(`[検証] ${p.name} の裏向きだったカードは ${C(x).nm}（自動で決定）`,"n")}
 }
+// デッキ未公開の動画: デッキに無いカード k を、山札のまだ見えていない1枚（ランダム）と差し替える。差し替えは記録の verify.edits に残る
+function vfAddOutside(p,k,keep=[]){
+  const cand=p.deck.filter(y=>!keep.includes(y));if(!cand.length)return null;const out=cand[Math.floor(Math.random()*cand.length)];
+  const x=inst(k.n);p.deck[p.deck.indexOf(out)]=x;
+  log(`[検証] ${p.name} のデッキに ${k.nm} を追加（代わりに ${C(out).nm} を外した）`,"n");
+  if(G.rec&&G.rec.verify)(G.rec.verify.edits=G.rec.verify.edits||[]).push({t:G.turnNo,who:p.idx,add:k.nm,addN:k.n,out:C(out).nm});
+  return x;
+}
 const VF_CUR="conan-sim-verify-cur"; // 検証モードの途中の記録（決着前でも毎ターン保存。決着したら通常の記録へ移る）
 const cardRef=x=>x?{n:x.n,nm:C(x).nm}:null;
 function deckLabel(d){const c=C({n:d.caseN});return `${C({n:d.partner}).nm}／${c.c||""}`}
