@@ -81,4 +81,11 @@ module.exports=[
     const x=w.vfAddOutside(p,k,keep);
     assert.strictEqual(p.deck.length,n);assert.ok(p.deck.includes(x)&&x.n===k.n);assert.ok(keep.every(y=>p.deck.includes(y)),"選んだカードは外さない");
     assert.strictEqual(G.rec.verify.edits[0].add,k.nm)}],
+  ["現場を離れるキャラのセット札: リムーブされると全てリムーブエリアへ／detachだけで離れても漏れない／手札・デッキ底へ戻っても同様",async w=>{
+    for(const how of ["rm","detach","hand","deckBottom"]){
+      const G=board(w,{p0:{field:["B06046"],hand:["B06062"],deck:D},p1:{field:[R]}});const p=G.P[0],[h]=p.field,ev=p.hand.shift();
+      h.set=[{c:ev,up:true}];
+      if(how==="rm")w.removeCard(h,"テスト");else if(how==="detach"){w.detach(h);p.hand.push(h)}
+      else if(how==="hand")w.FX.toHand?w.FX.toHand(h):(w.detach(h),p.hand.push(h));else{w.detach(h);p.deck.push(h)}
+      assert.ok(p.rm.includes(ev),how+": セット札がリムーブエリアにある");assert.strictEqual((h.set||[]).length,0,how+": セットが空")}}],
 ];
