@@ -116,6 +116,7 @@ function pileMenu(p,kind){
       add("上から1枚をリムーブ",()=>{const x=popDeck(p);if(x){p.rm.push(x);log(`[手動] ${p.name} はデッキ上の ${C(x).nm} をリムーブ`,"n")}});
       add("シャッフル",()=>{shuffle(p.deck);log(`[手動] ${p.name} はデッキをシャッフル`,"n")});
       add("上から見る…",()=>setTimeout(()=>peekDeck(p),0));
+      if(G.cfg.verify)add("【検証】次に来るカードを選ぶ…",()=>setTimeout(()=>verifyArrange(p,5,"手動（効果で引くカードなど）").then(render),0));
     }
     if(kind==="ev")add("一番上をリムーブ",()=>{const x=p.ev.pop();if(x){p.rm.push(x);log(`[手動] ${p.name} の証拠を1つリムーブ`,"n")}});
     const c=document.createElement("button");c.className="primary";c.textContent="閉じる";c.onclick=()=>done();o.appendChild(c);

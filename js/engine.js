@@ -8,7 +8,7 @@ function checkDeck(p){ // デッキ0枚で即リフレッシュ
   if(window.FX&&FX.noRefEv(p))log(`　${opp(p).name} はリフレッシュによって証拠を得られない`,"n"); // 鮫崎島治 B05097
   else gainEvidence(opp(p),1);
 }
-function popDeck(p){if(G.over)return null;const x=p.deck.shift();checkDeck(p);return x}
+function popDeck(p){if(G.over)return null;const x=p.deck.shift();if(x&&G.rec&&G.rec.verify)G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:C(x).nm});checkDeck(p);return x}
 function draw(p,n=1){const got=[];for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.hand.push(x);got.push(x)}}
   if(got.length)dl("draw",{who:p.idx,cards:dlCards(got),tag:G.turnNo===0?"初手・マリガン":""})}
 function gainEvidence(p,n=1){for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.ev.push(x)}}}
@@ -74,6 +74,7 @@ function lose(p,why){win(opp(p),`${p.name} の敗北: ${why}`)}
 
 // ===== 対戦記録（将来のフィードバック機能用に、行動とその時に選べた選択肢を残す） =====
 const REC_KEY="conan-sim-records",REC_MAX=100;
+const VF_CUR="conan-sim-verify-cur"; // 検証モードの途中の記録（決着前でも毎ターン保存。決着したら通常の記録へ移る）
 const cardRef=x=>x?{n:x.n,nm:C(x).nm}:null;
 function deckLabel(d){const c=C({n:d.caseN});return `${C({n:d.partner}).nm}／${c.c||""}`}
 function recOptions(p){ // その場で選べた行動
@@ -120,6 +121,7 @@ function saveRecord(w,why){
   r.final=G.P.map(p=>({ev:p.ev.length,file:p.file.length,field:p.field.length,hand:p.hand.length,deck:p.deck.length,solved:p.solved}));
   if(window.SIM_FAST&&!window.SIM_SAVE)return;
   dlSave(G.P[w.idx],why);
+  if(r.verify)try{localStorage.removeItem(VF_CUR)}catch(e){}
   try{const all=loadRecords();all.push(r);while(all.length>REC_MAX)all.shift();localStorage.setItem(REC_KEY,JSON.stringify(all))}catch(e){}
 }
 
@@ -164,11 +166,12 @@ async function startGame(cfg){
   G.first=cfg.first==="rand"?Math.floor(Math.random()*2):+cfg.first;
   G.rec={v:2,start:new Date().toISOString(),names:[...cfg.names],cpu:[!!cfg.cpu0,!!cfg.cpu],decks:cfg.decks.map(deckLabel),
     deckLists:cfg.decks.map(deckToText),first:G.first,log:[],acts:[],cpuVer:typeof CPU_VER==="string"?CPU_VER:null};
+  if(cfg.verify)G.rec.verify={note:cfg.note||"",picks:[],seq:[]}; // 検証モード（動画の再現）。note=再現元の動画URL・メモ、picks=選んで置いたカード、seq=実際に山札から出たカードの順（記録JSONに自動で残る。同じ配りの再現用）
   dlStart();
   G.turn=G.first;
   for(const p of G.P)p.level=caseLevel(p,p.idx===G.first);
   log(`先攻: ${G.P[G.first].name}`,"t");
-  for(const p of G.P){draw(p,5)}
+  for(const p of G.P){if(cfg.verify)await verifyArrange(p,5,"初手の5枚");draw(p,5)}
   render();
   for(const i of [G.first,1-G.first]){const p=G.P[i];await mulligan(p)}
   for(const p of G.P)log(`${p.name}: パートナー ${C(p.partner).nm} / 事件 ${C(p.caseC).nm}（事件レベル${p.level}）`);
@@ -195,11 +198,11 @@ async function mulligan(p){
     const msg=P.k1&&P.k2?"1ターン目・2ターン目とも手札を使えます。":!P.k1?`⚠ 最初のターンに使えるカード（レベル${P.L1}以下）がありません。初手パスはかなり不利です。`:`⚠ 2回目のターンに使えるカード（レベル${P.L2}以下）がもう1枚ありません。`;
     back=await chooseCards(`${p.name}: マリガン（${P.fs?"先攻":"後攻"}）`,`【${P.fs?"先攻":"後攻"}】${p.name} は${P.fs?"先攻":"後攻"}です（${G.P[G.first].name} が先攻）。事件レベル ${p.level}。\nFILEは最初のターン${P.L1}枚、次のターン${P.L2}枚。${msg}\nデッキに戻すカードを選んでください（何枚でも、1回まで）。`,p.hand,{min:0,max:5,okLabel:"戻して引き直す",tag})}
   dl("mull",{who:p.idx,hand:dlCards(p.hand),back:dlCards(back)});
-  if(back.length){for(const x of back)detach(x);p.deck.push(...back);shuffle(p.deck);draw(p,back.length);log(`${p.name} はマリガンで${back.length}枚引き直した`)}
+  if(back.length){for(const x of back)detach(x);p.deck.push(...back);shuffle(p.deck);if(G.cfg.verify&&!G.sim)await verifyArrange(p,back.length,"マリガンで引き直す枚数");draw(p,back.length);log(`${p.name} はマリガンで${back.length}枚引き直した`)}
   else log(`${p.name} はマリガンしない`);
   render();
 }
-function beginTurn(){
+async function beginTurn(){
   if(G.over)return;
   const p=cur();G.turnNo++;p.usedHand=false;p.hinted=false;p.hintN=0;p.noHint=false;G.undo=[];
   log(`— ${G.turnNo}ターン目: ${p.name} —`,"t");
@@ -209,9 +212,11 @@ function beginTurn(){
   const keep=FX.keepStun(p);
   for(const x of p.field){if(x.st==="x"){if(!keep)x.st="s"}else if(!FX.noAutoWake(x))x.st="a";x.fresh=false}
   if(keep&&p.field.some(x=>x.st==="x"))log("怪盗キッドの効果でスタン状態のキャラは起き上がらない","n");
-  draw(p,1);
   const firstTurn=G.turnNo===1;
+  if(G.cfg.verify&&!G.sim)await verifyArrange(p,1+(firstTurn?1:2),`${G.turnNo}ターン目のオートフェイズ（①ドロー ②以降FILE）`);
+  draw(p,1);
   toFile(p,firstTurn?1:2);
+  if(G.rec&&G.rec.verify&&!G.sim)try{localStorage.setItem(VF_CUR,JSON.stringify({...G.rec,turns:G.turnNo}))}catch(e){}
   log(`オートフェイズ: 1枚ドロー、FILEに${firstTurn?1:2}枚（FILE ${p.file.length}枚）`,"n");
   G.phase="main";recTurnStart(p);dlTurnStart();render();
   const go=()=>FX.mainStart(p).then(()=>{dlSnap(p);if(p.cpu)return cpuTurn(p)}); // dlSnap: 人の手番なら盤面を丸ごと詳しいログへ（tools/agree.js 用） // 自分のメインフェイズ開始時の効果（沖矢昴 B05072・勝又力 B05075）

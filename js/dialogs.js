@@ -193,3 +193,16 @@ function feedbackPage(rec){
       done(true)};
   });
 }
+
+// 検証モード（動画の再現）: 山札のまだ見ていないカードから、次に来るカードを選ぶ。選んだ順に山の上から並べる（選ばない分はそのまま）
+async function verifyArrange(p,n,what){
+  if(!p.deck.length||n<1)return;
+  const sorted=[...p.deck].sort((a,b)=>(C(a).lv||0)-(C(b).lv||0)||C(a).nm.localeCompare(C(b).nm,"ja"));
+  const pick=await chooseCards(`【検証】${p.name}: ${what}`,`山札（${p.deck.length}枚）から、次に来るカードを選んでください（最大${n}枚）。タップした順に上から並びます。選ばなかった分はランダムのままです。`,sorted,{min:0,max:n,okLabel:"この順で置く"});
+  if(!pick.length)return;
+  for(const x of pick)p.deck.splice(p.deck.indexOf(x),1);
+  p.deck.unshift(...pick);
+  const names=pick.map(x=>C(x).nm);
+  log(`[検証] ${p.name} の山札の上: ${names.join(" → ")}`,"n");
+  if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what,cards:names});
+}
