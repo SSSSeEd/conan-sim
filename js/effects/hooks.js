@@ -20,7 +20,7 @@ async function fxIf(p,x,kind,fn0){const fn=()=>withSrc(x,fn0);const n0=G.rec?G.r
 
 // 効果の解決中に起きた「手札から公開したとき」は、今の効果（一番外側）を解決し終えてから発動する（毛利蘭 B09004・B10006 など）
 // by: 効果を使っているプレイヤー（G.fxBy）。「相手の能力や効果によって」の判定に使う（removeCard / sleepC / stunC / toDeckBottom など）
-async function resolving(fn,by){G.fxD=(G.fxD||0)+1;const pv=G.fxBy;if(by)G.fxBy=by;try{return await fn()}finally{G.fxBy=pv;G.fxD--;if(!G.fxD)await flushReveal()}}
+async function resolving(fn,by){G.fxD=(G.fxD||0)+1;const pv=G.fxBy;if(by)G.fxBy=by;try{return await fn()}finally{G.fxBy=pv;G.fxD--;if(!G.fxD){await flushReveal();if(window.agaFlush)await agaFlush()}}}
 async function flushReveal(){while(G.revealQ&&G.revealQ.length&&!G.over){const r=G.revealQ.shift();await resolving(()=>FX.runReveal(r.p,r.x),r.p)}}
 // セットされている表向きのイベント（下に重ねたカードは除く）
 const setEvents=x=>(x.set||[]).filter(s=>s.up&&!s.under).map(s=>s.c);
