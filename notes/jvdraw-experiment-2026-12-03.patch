@@ -1,0 +1,37 @@
+diff --git a/js/cpu.js b/js/cpu.js
+index 2533f68..b355b79 100644
+--- a/js/cpu.js
++++ b/js/cpu.js
+@@ -11,7 +11,7 @@
+ // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
+ const CPU_VER="2026-12-02";
+ const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+-const AI_OFF0=["holdMis","deckKei","deckMat"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
++const AI_OFF0=["holdMis","jvDraw","deckKei","deckMat"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
+ // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
+ //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
+ // ci2・ciAtk・deck（既定オン 11/25、青単探偵団の専用CPU）: ci2 は段階⑥（除去カットインを切る）。ciAtk は除去カットインで取れる相手にキャラへのアクションを仕掛ける。
+diff --git a/js/effects/black.js b/js/effects/black.js
+index c1a666e..bb1b101 100644
+--- a/js/effects/black.js
++++ b/js/effects/black.js
+@@ -4,6 +4,8 @@
+ // 自分のターン中に自分の効果でリムーブされると戻ってくるウォッカ（B05107・B03116）。vodka（SeEd 12/1）: 自分のキャラをリムーブする効果の対象に先に選ぶ
+ const isVodka=y=>{const i=idOf(y);return i==="0603"||i==="0365"};
+ const vodkaOn=p=>ai2(p,"vodka");
++// jvDraw（上手い人の対戦 12/3、T10）: 自分のターンに、推理・アクションを終えてスリープしたレベル5以下の自分のキャラを、ジン＆ウォッカの能力でリムーブして1枚引く
++const jvDraw=p=>ai2(p,"jvDraw")&&myTurn(p)&&p.field.some(y=>y.st==="s"&&lvOf(y)<=5);
+ // --- 黒試し（ジン） ---
+ DEF["0722"]={ // ブラックインパクト！
+   solvedTrigger:async p=>{await discard(p,1,"解決編になったとき: 手札をリムーブ")},
+@@ -70,8 +72,8 @@ DEF["0391"]={ // ベルモット D07008
+     run:async(p,x)=>{x.st="s";toDeckBottom(x);const y=await playFromHand(p,y=>lvOf(y)<=5);if(y)giveKw(y,"突撃");return true}}]};
+ DEF["0602"]={ // ジン＆ウォッカ B05106
+   onOppRemoved:async(q,self)=>{if(!partnerIs(q,"黒")||!myTurn(q)||turnCount(self,"jv")||!oppHas(q,apLe(8000)))return;useTurn(self,"jv");await rmChar(q,z=>z!==self&&apLe(8000)(z))},
+-  abilities:[{label:"自分のレベル8以下のキャラをリムーブ: 1枚引く",turn1:true,partner:true,can:p=>p.field.some(y=>lvOf(y)<=8),aiCan:p=>p.field.some(y=>lvOf(y)<=8&&hasLeave(y)&&!myTurn(p))||p.field.some(y=>idOf(y)==="0603"||(vodkaOn(p)&&isVodka(y))),
+-    run:async(p,x)=>{const cs=p.field.filter(y=>lvOf(y)<=8);const [c]=await pickCards(p,"リムーブする自分のキャラ（レベル8以下）","",cs,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>(vodkaOn(p)?(isVodka(b)-isVodka(a)||(idOf(b)==="0365")-(idOf(a)==="0365")):0)||(idOf(b)==="0603")-(idOf(a)==="0603")||lvOf(a)-lvOf(b))});if(!c)return false;
++  abilities:[{label:"自分のレベル8以下のキャラをリムーブ: 1枚引く",turn1:true,partner:true,can:p=>p.field.some(y=>lvOf(y)<=8),aiCan:p=>p.field.some(y=>lvOf(y)<=8&&hasLeave(y)&&!myTurn(p))||p.field.some(y=>idOf(y)==="0603"||(vodkaOn(p)&&isVodka(y)))||jvDraw(p),
++    run:async(p,x)=>{const cs=p.field.filter(y=>lvOf(y)<=8);const [c]=await pickCards(p,"リムーブする自分のキャラ（レベル8以下）","",cs,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>(vodkaOn(p)?(isVodka(b)-isVodka(a)||(idOf(b)==="0365")-(idOf(a)==="0365")):0)||(idOf(b)==="0603")-(idOf(a)==="0603")||(ai2(p,"jvDraw")?(b.st==="s")-(a.st==="s"):0)||lvOf(a)-lvOf(b))});if(!c)return false;
+       removeCard(c,"自分の効果",{by:p,effect:true});await runQueue();drawN(p,1);return true}}]};
+ DEF["0603"]={ // ウォッカ B05107
+   selfRemovedOwnTurn:async(p,x)=>{if(!partnerIs(p,"黒")||!p.rm.includes(x))return;if(!await yes(p,"ウォッカ","リムーブエリアからスリープ状態で登場させますか？",true))return;await enterByEffect(p,x,"s")}};
