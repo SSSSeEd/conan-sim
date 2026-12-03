@@ -1,0 +1,253 @@
+{
+ "date": "2026-12-03T13:51:37.965Z",
+ "opt": {
+  "pairs": 300,
+  "keys": [
+   "ev",
+   "sol",
+   "hand",
+   "file",
+   "lv",
+   "ap",
+   "lp",
+   "act"
+  ],
+  "rounds": 1,
+  "seed": 3,
+  "factor": 1.5
+ },
+ "start": {
+  "ev": 60,
+  "sol": 40,
+  "win": 300,
+  "hand": 12,
+  "file": 6,
+  "lv": 8,
+  "ap": 4,
+  "lp": 25,
+  "act": 15
+ },
+ "result": {
+  "ev": 60,
+  "sol": 40,
+  "win": 300,
+  "hand": 12,
+  "file": 6,
+  "lv": 8,
+  "ap": 4,
+  "lp": 25,
+  "act": 15
+ },
+ "flag": "none",
+ "best": 50,
+ "tried": [
+  {
+   "round": 0,
+   "key": "ev",
+   "value": 90,
+   "flag": "-w:ev=90",
+   "winA": 47.5,
+   "ci95": [
+    44.9,
+    50.1
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "ev",
+   "value": 40,
+   "flag": "-w:ev=40",
+   "winA": 48.3,
+   "ci95": [
+    45.8,
+    50.9
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "sol",
+   "value": 60,
+   "flag": "-w:sol=60",
+   "winA": 49.8,
+   "ci95": [
+    49,
+    50.7
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "sol",
+   "value": 26.67,
+   "flag": "-w:sol=26.67",
+   "winA": 49.8,
+   "ci95": [
+    49.5,
+    50.2
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "hand",
+   "value": 18,
+   "flag": "-w:hand=18",
+   "winA": 49,
+   "ci95": [
+    47.7,
+    50.3
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "hand",
+   "value": 8,
+   "flag": "-w:hand=8",
+   "winA": 51,
+   "ci95": [
+    49.6,
+    52.4
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "file",
+   "value": 9,
+   "flag": "-w:file=9",
+   "winA": 50.3,
+   "ci95": [
+    49.2,
+    51.5
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "file",
+   "value": 4,
+   "flag": "-w:file=4",
+   "winA": 50.7,
+   "ci95": [
+    49.9,
+    51.5
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "lv",
+   "value": 12,
+   "flag": "-w:lv=12",
+   "winA": 50.3,
+   "ci95": [
+    48,
+    52.6
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "lv",
+   "value": 5.33,
+   "flag": "-w:lv=5.33",
+   "winA": 48.8,
+   "ci95": [
+    46.8,
+    50.8
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "ap",
+   "value": 6,
+   "flag": "-w:ap=6",
+   "winA": 50.7,
+   "ci95": [
+    48.8,
+    52.6
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "ap",
+   "value": 2.67,
+   "flag": "-w:ap=2.67",
+   "winA": 48.8,
+   "ci95": [
+    47.3,
+    50.3
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "lp",
+   "value": 37.5,
+   "flag": "-w:lp=37.5",
+   "winA": 49.7,
+   "ci95": [
+    47.4,
+    51.9
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "lp",
+   "value": 16.67,
+   "flag": "-w:lp=16.67",
+   "winA": 48,
+   "ci95": [
+    45.9,
+    50.1
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "act",
+   "value": 22.5,
+   "flag": "-w:act=22.5",
+   "winA": 48.7,
+   "ci95": [
+    46.9,
+    50.4
+   ],
+   "games": 600,
+   "take": false
+  },
+  {
+   "round": 0,
+   "key": "act",
+   "value": 10,
+   "flag": "-w:act=10",
+   "winA": 50.5,
+   "ci95": [
+    49.2,
+    51.8
+   ],
+   "games": 600,
+   "take": false
+  }
+ ]
+}
