@@ -10,7 +10,7 @@
 //   既定はすべてオン。席ごとに切るときは cfg.aiOff[席] に名前を入れる（tools/bench.js の -名前）。新しい実験は AI_OFF0 に入れて既定オフで足す（bench の +名前）
 // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
 const CPU_VER="2026-12-02";
-const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
 const AI_OFF0=["holdMis","deckKei","deckMat"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
 // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
 //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
@@ -40,6 +40,14 @@ const strongChar=x=>{const c=C(x);return c&&c.t==="キャラ"&&(c.lv||0)>=6&&!!(
 // ---- 相手の手番に決めること: ガード ----
 // 価値の低いキャラでガードする。守るかはカードの強さと手札で決める（Lv8以上は必ず守り、Lv5以下は手札があれば守らない）
 function cpuGuard(o,atk,target,guards){
+  const g=cpuGuard0(o,atk,target,guards);if(g)return g;
+  // lp0g（既定オン 12/02。bench 4000戦 49.9%（49.4〜50.3）で差なし、人の上手い動きに合わせて採用）（動画の上手い人 T6: LP1の歩美へのコンタクトを、LP0の光彦で負け承知のガード）: 守らないと負ける相手キャラがLP1以上（推理役）で、
+  //   勝てるガード役がいないとき、LPが0でレベルが対象以下のキャラで受けて推理役を残す（リムーブされたキャラはリムーブエリアの資源にもなる）
+  if(ai2(o,"lp0g")&&target!=="case"&&target!==o.partner&&lpOf(target)>=1&&apOf(target)<=apOf(atk)){
+    const c=guards.filter(y=>y!==target&&lpOf(y)===0&&(C(y).lv||0)<=(C(target).lv||0)).sort((a,b)=>(C(a).lv||0)-(C(b).lv||0)||apOf(a)-apOf(b));
+    if(c.length)return c[0]}
+  return null}
+function cpuGuard0(o,atk,target,guards){
   const A=apOf(atk);
   const strong=guards.filter(g=>apOf(g)>A).sort((a,b)=>(C(a).lv||0)-(C(b).lv||0)||apOf(a)-apOf(b));
   if(target!=="case"&&apOf(target)<=A){const lv=C(target).lv||0;
@@ -336,6 +344,7 @@ async function rushPhase(t){
 //   コンタクト中に取れるなら、キャラへのアクションを仕掛ける（今までは勝てる相手にしかアクションしないので、除去カットインを切る場面がほぼ無かった）。
 //   アクションしたキャラはスリープするので、推理できないキャラ（LP0）か、取る価値のある相手（LP2以上・効果ありLv6以上・Lv6以上）のときだけ
 function ciAtkPick(p,o,atks){
+  const d=disAtkPick(p,o,atks);if(d)return d;
   if(!ai2(p,"ciAtk")||!ai2(p,"ci2"))return null;
   const ks=p.hand.filter(x=>{const e=def(x);return e&&e.ciKill&&cutinUsable(x,p)});if(!ks.length)return null;
   const val=y=>lpOf(y)*10+(strongChar(y)?5:0)+(C(y).lv||0);
@@ -343,6 +352,16 @@ function ciAtkPick(p,o,atks){
   for(const y of tg){const worth=lpOf(y)>=2||strongChar(y)||(C(y).lv||0)>=6;
     const a=atks.filter(x=>canAct(x,p,"chara",y)&&(worth||lpOf(x)<=0)).sort((a,b)=>lpOf(a)-lpOf(b)||apOf(a)-apOf(b))[0];
     if(a)return {a,y}}
+  return null}
+// disAtk（既定オン 12/02。bench 4000戦 49.8%（49.3〜50.3）で差なし、変装は1戦0.2→0.28回。人の上手い動きに合わせて採用）（動画の上手い人 T5/T9: AP負けでも、手札の変装札で入れ替えて勝てる前提でコンタクトに行く）: APで負ける起きていない相手のうち、
+//   手札の変装札（入れ替え先のレベルが今のキャラ以上・変装後のAPが相手以上）で勝てる、LP1以上か効果ありLv6以上の相手を狙う
+function disAtkPick(p,o,atks){
+  if(!ai2(p,"disAtk")||!ai2(p,"disg"))return null;
+  const ds=p.hand.filter(x=>C(x).t==="キャラ"&&C(x).dg&&disguiseOk(x,p));if(!ds.length)return null;
+  const val=y=>lpOf(y)*10+(strongChar(y)?5:0)+(C(y).lv||0);
+  for(const a of atks){
+    const ys=o.field.filter(y=>y.st!=="a"&&!FX.noTarget(p,y)&&canAct(a,p,"chara",y)&&apOf(a)<apOf(y)&&(lpOf(y)>=1||strongChar(y))&&ds.some(x=>lvOf(x)>=lvOf(a)&&(disguiseAp(p,a,x)||0)>=apOf(y))).sort((x,y)=>val(y)-val(x));
+    if(ys.length)return {a,y:ys[0]}}
   return null}
 // hai8: 8灰原のAP＋2000で勝てるようにした相手には、守りの構え（抵抗）や勝ち切りの最中でも、そのキャラでアクションする（SeEd: 相手が勝ちそうで除去が足りない時に使う）
 async function haiAttack({p,o,step}){const h=p.haiAtk;if(!h||h.t!==G.turnNo)return;p.haiAtk=null;
