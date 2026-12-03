@@ -100,6 +100,20 @@ let ROLL_RUSH=false;
 // rushb の加点（アクションの出し方で突撃・迅速のキャラを動かす案に+400）。いちばん良かった案に何かを足して試すときも、同じ加点で比べる
 //   （11/25 まで: 足した案には加点が無く、元の案が加点ありで比べられていたため、order・stance・keep2 はほぼ選ばれなかった）
 const rushB=(p,pl)=>ai2(p,"fair")&&pl.act&&pl.act!=="stay"?(window.RUSH_BONUS??400):0;
+// ucb（既定オン 12/03。bench 1602戦 52.9%（51.0〜54.7）で、同じ試行回数の均等配分に勝ち越し。SeEd の育成メモ6章・8章の3「ISMCTS」の第1段）: 案ごとに同じ回数（roll10 なら10回）試す代わりに、同じ合計回数を
+//   UCB1（平均の高い案と、まだ試した回数の少ない案を優先）で配る。1回ごとに相手の手札を配り直すので、根だけの ISMCTS にあたる。
+//   見込みのない案に使う回数を減らし、良さそうな案どうしの比べ合いに回数を回す。最後は平均で選ぶ（同点なら先の案＝今のCPUのまま）
+async function ucbPlans(p,plans,bonus=()=>0,cap=Infinity){
+  const K=window.ROLL_K||(ai2(p,"roll10")?10:3),N=Math.max(2*plans.length,K*Math.min(plans.length,cap)),n=plans.map(()=>0),s=plans.map(()=>0);
+  const one=async i=>{s[i]+=await rollout(p,plans[i]);n[i]++};
+  for(let i=0;i<plans.length;i++){await one(i);await one(i)} // まず各案2回
+  for(let t=2*plans.length;t<N;t++){
+    const m=s.map((x,i)=>x/n[i]+bonus(plans[i])),lo=Math.min(...m),hi=Math.max(...m),c=Math.max(1,hi-lo)*0.5;
+    let bi=0,bu=-Infinity;for(let i=0;i<plans.length;i++){const u=m[i]+c*Math.sqrt(Math.log(t)/n[i]);if(u>bu){bu=u;bi=i}}
+    await one(bi)}
+  let best=null,bv=-Infinity;const tried=[];
+  for(let i=0;i<plans.length;i++){const v=s[i]/n[i]+bonus(plans[i]);tried.push([plans[i],v]);if(v>bv){bv=v;best=plans[i]}}
+  return {best,bv,tried}}
 async function chooseTurnPlan(p){
   const plans=turnPlans(p);
   let best=null,bv=-Infinity;
@@ -107,13 +121,26 @@ async function chooseTurnPlan(p){
   const thr=ai2(p,"stance")?threatNext(p,opp(p)):null,danger=!!thr&&thr.lethal; // stance: 相手が次の手番で勝てそうな見込み（最大値）なら、構えも試す
   if(plans.length<=2){ // 選択肢は無いが、突撃キャラがいるか（と構えを試すか）だけ見る
     const v=await (danger?rolloutN:rollout)(p,plans[0]);if(!ROLL_RUSH&&!danger)return null;best=plans[0];bv=v;tried.push([best,v])}
+  else if(ai2(p,"ucb")&&ai2(p,"multi")){const r=await ucbPlans(p,plans);for(const [pl,v] of r.tried)tried.push([pl,v]);best=r.best;bv=r.bv}
   else for(const pl of plans){const v=await rolloutN(p,pl);tried.push([pl,v]);if(v>bv){bv=v;best=pl}} // 同点なら先に試した方（今のCPUのまま）
-  if(ROLL_RUSH&&!(G.cfg.noAct&&G.cfg.noAct[p.idx])){const b0=best;
+  // ucb2（既定オン 12/03、ISMCTS の2段目。bench 1602戦 52.7%（50.9〜54.6）、1戦の計算時間は約1割増し）: 今は「いちばん良かった案」に後から行動の出し方（突撃の動かし方・アクション先の順・ガード役なし）を
+  //   1つずつ足して比べている（貪欲）。代わりに、上位2つの案それぞれの下に出し方の組み合わせ（突撃の動かし方×行動順×ガード役）の枝を広げ、
+//   全部の枝をまとめて UCB1 で試す（木の2段目）。試す回数の合計は「8つの枝を10回ずつ」まで
+  let grown=false;
+  if(ai2(p,"ucb2")&&ai2(p,"ucb")&&ai2(p,"multi")&&tried.length>1){
+    const canOrder=ai2(p,"order")&&p.field.some(x=>x.st==="a"&&x!==p.partner&&(canAct(x,p,"chara")||canAct(x,p,"case")||canAct(x,p,"reason")));
+    const tops=tried.slice().sort((a,b)=>b[1]-a[1]).slice(0,2).map(t=>t[0]),kids=[];
+    const acts=ROLL_RUSH&&!(G.cfg.noAct&&G.cfg.noAct[p.idx])?ACT_MODES:[null],orders=canOrder?[null,"act"]:[null],keeps=ai2(p,"keep2")&&p.field.length>=3?[null,0]:[null];
+    for(const b of tops)for(const act of acts)for(const order of orders)for(const keep of keeps){const pl={...b};
+      if(act)pl.act=act;if(order)pl.order=order;if(keep!=null)pl.keep=keep;kids.push(pl)}
+    if(kids.length>tops.length){const rb=pl=>pl.act&&pl.act!=="stay"?(window.RUSH_BONUS??400):0;
+      const r=await ucbPlans(p,kids,rb,8);for(const t of r.tried)tried.push(t);best=r.best;bv=r.bv;grown=true}}
+  if(!grown&&ROLL_RUSH&&!(G.cfg.noAct&&G.cfg.noAct[p.idx])){const b0=best;
     for(const act of ACT_MODES){const pl={...b0,act},v=await rolloutN(p,pl);tried.push([pl,v]);
       // rushb: 突撃・迅速で出たばかりのキャラを動かす手に加点する（SeEd: 突撃を付けても動かさないのは「付けること」で満足している。付けたなら動かす）
       const vv=act!=="stay"?v+(window.RUSH_BONUS??400):v;if(vv>bv){bv=vv;best=pl}}}
   // order（実験）: いちばん良かった案に「アクションを先にする」行動順を足して試す（場にアクションできるキャラがいるときだけ）
-  if(ai2(p,"order")&&best&&p.field.some(x=>x.st==="a"&&x!==p.partner&&(canAct(x,p,"chara")||canAct(x,p,"case")||canAct(x,p,"reason")))){
+  if(!grown&&ai2(p,"order")&&best&&p.field.some(x=>x.st==="a"&&x!==p.partner&&(canAct(x,p,"chara")||canAct(x,p,"case")||canAct(x,p,"reason")))){
     const pl={...best,order:"act"},v=await rolloutN(p,pl)+rushB(p,pl);tried.push([pl,v]);if(v>bv){bv=v;best=pl}}
   // stance（実験）: いちばん良かった案に「守り」（全員で相手の事件を削る）と「攻め」（守りに入らない）の構えを足して試す。
   // 守りの発動条件（resist / threat2 / wary）を手書きの閾値で決めるのではなく、試して良い方を選ぶ（設計: notes/cpu-architecture-plan-2026-11-24.md の段階4）
@@ -121,7 +148,7 @@ async function chooseTurnPlan(p){
     for(const stance of STANCES){const pl={...b0,stance},v=await rolloutN(p,pl)+rushB(p,pl);tried.push([pl,v]);if(v>bv){bv=v;best=pl}}}
   // keep2（段階④、SeEd 11/25: ガード役は残したら偉いくらいで必須ではない。証拠が少ないなら守っても美味しくない）:
   //   現場3体以上（今のCPUはガード役を1体残す）なら、いちばん良かった案に「ガード役を残さない」を足して試す
-  if(ai2(p,"keep2")&&best&&p.field.length>=3){const pl={...best,keep:0},v=await rolloutN(p,pl)+rushB(p,pl);tried.push([pl,v]);if(v>bv){bv=v;best=pl}}
+  if(!grown&&ai2(p,"keep2")&&best&&p.field.length>=3){const pl={...best,keep:0},v=await rolloutN(p,pl)+rushB(p,pl);tried.push([pl,v]);if(v>bv){bv=v;best=pl}}
   recSearch(p,tried,best);
   G.searchN=(G.searchN||0)+1;if(best&&Object.keys(best).length)G.searchChanged=(G.searchChanged||0)+1;
   return best;
