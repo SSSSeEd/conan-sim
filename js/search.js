@@ -72,7 +72,8 @@ async function rollout(p,plan){
 // 2026-11-24 bench 4000戦（環境デッキ16）: 1回に対して 3回 54.1%（52.8〜55.4）、5回 54.3%（53.0〜55.7）→ 3回を既定に（5回は時間が1.5倍で差なし）
 async function rolloutN(p,plan){
   if(!ai2(p,"multi"))return rollout(p,plan);
-  const K=window.ROLL_K||3;let s=0;for(let k=0;k<K;k++)s+=await rollout(p,plan);
+  const K=window.ROLL_K||(ai2(p,"roll10")?10:3); // roll10（既定オン 12/03、SeEd の育成メモ8章の1）: 配り直しを10回に。bench 1602戦 54.4%（52.4〜56.4）で3回に勝ち越し。1戦の計算時間は約1.8倍（headless 0.35→0.64秒、片側だけ10回のとき）
+  let s=0;for(let k=0;k<K;k++)s+=await rollout(p,plan);
   return s/K}
 // 試しの手番の終わり: 1回目（自分の手番）は相手の手番へ進め、2回目（相手の手番）はそこで止める
 async function simTurnEnd(){if(G.sim.stage)return;G.sim.stage=1;await endTurn()}
