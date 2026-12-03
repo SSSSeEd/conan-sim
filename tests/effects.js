@@ -953,4 +953,21 @@ module.exports=[
     await ch(p,"スリープさせるキャラ",()=>true,{ai});{const r=seen.pop();assert.ok(r.length===1&&r[0]===a,"スリープ対象はアクティブのみ")};
     await ch(p,"スタンさせるキャラ",()=>true,{ai});{const r=seen.pop();assert.ok(r.length===2&&r[0]===a&&r[1]===s,"スタン対象はスタン中を除く")};
     await ch(p,"セットしてスリープさせる相手のキャラ",()=>true,{ai});assert.strictEqual(seen.pop().length,3)}],
+  // ---- プリセットのキッド（スタンキッド・SeEd青白・白X3zM3U7m）だけが使うカード（2026-12-04 確認。notes/standard-too-strong-2026-12-03.md） ----
+  ["怪盗キッド＆白馬探 B06066: ターン終了時、自分の現場のスリープ/スタンが3枚以上なら1枚アクティブ。2枚では何もしない",async w=>{
+    const G=board(w,{p0:{field:["B06066",R,R]},p1:{field:[R]}});const p=G.P[0],[x,a,b]=p.field;
+    x.st="s";a.st="s";b.st="a";await w.FX.endTurn(p);assert.deepStrictEqual([x.st,a.st,b.st],["s","s","a"],"2枚では起きない");
+    b.st="x";await w.FX.endTurn(p);assert.strictEqual([x,a,b].filter(y=>y.st==="a").length,1,"3枚で1枚だけ起きる")}],
+  ["怪盗キッド＆白馬探 B06066: 宣言のコストは同じ特徴のキャラでもよく、相手のAP8000以下をデッキの下へ",async w=>{
+    const G=board(w,{p0:{field:["B06066","B03046"]},p1:{field:[R]}});const p=G.P[0],[x,k]=p.field,[t]=G.P[1].field;
+    const a=w.ev("DEF")["0687"].abilities[0];assert.ok(a.can(p,x));x.st="s";assert.ok(a.can(p,x),"同じ［怪盗］の B03046 がアクティブならコストにできる");
+    await a.run(p,x);assert.strictEqual(k.st,"s");assert.ok(!G.P[1].field.includes(t));assert.strictEqual(G.P[1].deck[G.P[1].deck.length-1],t)}],
+  ["「よォ名探偵…」B04042: パートナー白・解決編のときだけ、レベル合計10以下の2枚までスタン",async w=>{
+    const G=board(w,{p0:{hand:["B04042"]},p1:{field:["B01008","B01019","B01008"]}});const p=G.P[0],q=G.P[1];p.partner=w.inst("B01042");
+    await w.FX.event(p,p.hand[0]);assert.ok(q.field.every(y=>y.st==="a"),"事件編では効果なし");
+    p.solved=true;await w.FX.event(p,p.hand[0]);const st=q.field.filter(y=>y.st==="x");
+    assert.strictEqual(st.length,2);assert.ok(st.reduce((s,y)=>s+w.ev("lvOf")(y),0)<=10)}],
+  ["怪盗キッド B03046: パートナー白なら、相手のスタン状態のキャラはオートフェイズでスリープにならずスタンのまま",async w=>{
+    const G=board(w,{p0:{field:["B03046"]},p1:{field:[R]}});const p=G.P[0],q=G.P[1];p.partner=w.inst("B01042");q.field[0].st="x";
+    assert.ok(w.FX.keepStun(q));p.partner=w.inst("B01001");assert.ok(!w.FX.keepStun(q),"パートナーが白でなければ解除される")}],
 ];
