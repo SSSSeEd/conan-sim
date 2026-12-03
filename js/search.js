@@ -100,6 +100,20 @@ let ROLL_RUSH=false;
 // rushb の加点（アクションの出し方で突撃・迅速のキャラを動かす案に+400）。いちばん良かった案に何かを足して試すときも、同じ加点で比べる
 //   （11/25 まで: 足した案には加点が無く、元の案が加点ありで比べられていたため、order・stance・keep2 はほぼ選ばれなかった）
 const rushB=(p,pl)=>ai2(p,"fair")&&pl.act&&pl.act!=="stay"?(window.RUSH_BONUS??400):0;
+// ucb（既定オン 12/03。bench 1602戦 52.9%（51.0〜54.7）で、同じ試行回数の均等配分に勝ち越し。SeEd の育成メモ6章・8章の3「ISMCTS」の第1段）: 案ごとに同じ回数（roll10 なら10回）試す代わりに、同じ合計回数を
+//   UCB1（平均の高い案と、まだ試した回数の少ない案を優先）で配る。1回ごとに相手の手札を配り直すので、根だけの ISMCTS にあたる。
+//   見込みのない案に使う回数を減らし、良さそうな案どうしの比べ合いに回数を回す。最後は平均で選ぶ（同点なら先の案＝今のCPUのまま）
+async function ucbPlans(p,plans){
+  const K=window.ROLL_K||(ai2(p,"roll10")?10:3),N=K*plans.length,n=plans.map(()=>0),s=plans.map(()=>0);
+  const one=async i=>{s[i]+=await rollout(p,plans[i]);n[i]++};
+  for(let i=0;i<plans.length;i++){await one(i);await one(i)} // まず各案2回
+  for(let t=2*plans.length;t<N;t++){
+    const m=s.map((x,i)=>x/n[i]),lo=Math.min(...m),hi=Math.max(...m),c=Math.max(1,hi-lo)*0.5;
+    let bi=0,bu=-Infinity;for(let i=0;i<plans.length;i++){const u=m[i]+c*Math.sqrt(Math.log(t)/n[i]);if(u>bu){bu=u;bi=i}}
+    await one(bi)}
+  let best=null,bv=-Infinity;const tried=[];
+  for(let i=0;i<plans.length;i++){const v=s[i]/n[i];tried.push([plans[i],v]);if(v>bv){bv=v;best=plans[i]}}
+  return {best,bv,tried}}
 async function chooseTurnPlan(p){
   const plans=turnPlans(p);
   let best=null,bv=-Infinity;
@@ -107,6 +121,7 @@ async function chooseTurnPlan(p){
   const thr=ai2(p,"stance")?threatNext(p,opp(p)):null,danger=!!thr&&thr.lethal; // stance: 相手が次の手番で勝てそうな見込み（最大値）なら、構えも試す
   if(plans.length<=2){ // 選択肢は無いが、突撃キャラがいるか（と構えを試すか）だけ見る
     const v=await (danger?rolloutN:rollout)(p,plans[0]);if(!ROLL_RUSH&&!danger)return null;best=plans[0];bv=v;tried.push([best,v])}
+  else if(ai2(p,"ucb")&&ai2(p,"multi")){const r=await ucbPlans(p,plans);for(const [pl,v] of r.tried)tried.push([pl,v]);best=r.best;bv=r.bv}
   else for(const pl of plans){const v=await rolloutN(p,pl);tried.push([pl,v]);if(v>bv){bv=v;best=pl}} // 同点なら先に試した方（今のCPUのまま）
   if(ROLL_RUSH&&!(G.cfg.noAct&&G.cfg.noAct[p.idx])){const b0=best;
     for(const act of ACT_MODES){const pl={...b0,act},v=await rolloutN(p,pl);tried.push([pl,v]);
