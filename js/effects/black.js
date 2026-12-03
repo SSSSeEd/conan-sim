@@ -48,7 +48,10 @@ DEF["0721"]={ // カッ
     for(const y of top){p.file.splice(p.file.indexOf(y),1);p.hand.push(y)}noteFileHand(p);log(`　FILEの上から${top.length}枚を手札に（FILE ${p.file.length}枚）`);
     p.noHint=true;await runQueue();
     await playFromHand(p,y=>hasColor(y,"黒")&&lvOf(y)<=7)},
-  ai:p=>p.solved&&partnerIs(p,"黒")&&opp(p).field.length>=p.field.length+1};
+  // cut4（上手い人の対戦 12/3、T10・T12）: 相手の場が4体以上で証拠が並ぶか勝っているとき、または相手の場が自分より3体以上多いとき
+  ai:p=>{if(!p.solved||!partnerIs(p,"黒"))return false;const o=opp(p);
+    if(ai2(p,"cut4"))return o.field.length>=4&&p.ev.length>=o.ev.length||o.field.length>=p.field.length+3;
+    return o.field.length>=p.field.length+1}};
 DEF["1163"]={ // ベルモット PR310
   selfRemovedOwnTurn:async(p,x)=>{if(!partnerIs(p,"黒"))return;const t=await chooseChar(p,"リムーブするキャラ（レベル7以下・スリープ状態）",y=>lvOf(y)<=7&&y.st!=="a");if(t)removeCard(t,"ベルモット",{by:p,effect:true})}};
 DEF["0365"]={ // ウォッカ B03116
