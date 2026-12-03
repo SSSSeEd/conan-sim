@@ -10,7 +10,7 @@
 //   既定はすべてオン。席ごとに切るときは cfg.aiOff[席] に名前を入れる（tools/bench.js の -名前）。新しい実験は AI_OFF0 に入れて既定オフで足す（bench の +名前）
 // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
 const CPU_VER="2026-12-03";
-const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk","cut4","abAfter","asstSol","roll10","ucb"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk","cut4","abAfter","asstSol","roll10","ucb","deckHei"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
 const AI_OFF0=["holdMis","deckKei","deckMat"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
 // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
 //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
@@ -178,6 +178,8 @@ function deckCpu(p){if(!window.DECK_CPU||!ai2(p,"deck"))return null;
   if(p.deckCpu===undefined){p.deckCpu="";for(const k in DECK_CPU)if(DECK_CPU[k].detect(p)){p.deckCpu=k;break}}
   return p.deckCpu?DECK_CPU[p.deckCpu]:null} // 関数は探索の盤面コピーに入れられないので、席には名前だけ持つ
 function deckHook(p,name,...a){const d=deckCpu(p);return d&&d[name]?d[name](p,...a)||0:0}
+// deckPhaseFn: デッキ別CPUが手番の段階（rushPhase・attackPhase・actorPhase）を丸ごと上書き（オーバーロード）するとき、その関数を返す。無ければ共通の段階のまま（SeEd 12/3「専用にしたら？オーバーロードする感じで」）
+const deckPhaseFn=(p,name,f)=>{const d=deckCpu(p),g=d&&d.phases&&d.phases[name];return g&&g.on(p)?g.run:f};
 // 局面の区切り（デッキ別CPUと対戦データの集計で共通）: 序盤=FILE4以下 / 終盤=解決編で証拠があと3以内 / それ以外は中盤
 const deckPhase=p=>p.solved&&p.ev.length>=p.level-3?"late":p.file.length<=4&&!p.solved?"early":"mid";
 
@@ -230,16 +232,16 @@ async function cpuTurn(p){
   t.def=defenseCheck(p,o);
   if(plan.stance==="defend")t.def.resist=true;else if(plan.stance==="attack"){t.def.resist=false;t.def.calm=true} // 探索が選んだ構え（stance）で上書き
   // 2.8) 出たばかりでもアクションできるキャラ（突撃・迅速）
-  await rushPhase(t);
+  await deckPhaseFn(p,"rushPhase",rushPhase)(t);
   if(G.over)return;
   // 相手にアクティブなミスリードが2体以上いるなら、先にパートナーで推理して使わせ、スリープしたところをアクションで倒す
   if(!t.def.resist&&p.pLoc==="area"&&p.partner.st==="a"&&!p.solved&&canAct(p.partner,p,"reason")&&o.field.filter(y=>y.st==="a"&&(staticKw(y,o).misread||0)>0).length>=2){await reason(p,p.partner);await step();if(G.over)return}
   // 3) キャラへのアクション（勝てる相手）
   await haiAttack(t);if(G.over)return;
-  if(!t.def.resist&&!t.fin.on)await attackPhase(t);
+  if(!t.def.resist&&!t.fin.on)await deckPhaseFn(p,"attackPhase",attackPhase)(t);
   if(G.over)return;
   // 4) 事件へのアクション / 推理
-  await actorPhase(t);
+  await deckPhaseFn(p,"actorPhase",actorPhase)(t);
   if(G.over)return;
   // abAfter（既定オン 12/03。bench 4000戦 50.6%（49.9〜51.2）で差なし、上手い人の動きなので採用）（古い黒 vs 青探偵団の対戦 T10: 推理を終えたベルモットを、ジン＆ウォッカの宣言能力で捨てて1枚引く）: アクションの後にも宣言能力の段階を回す
   if(ai2(p,"abAfter")){await abilityPhase(t);if(G.over)return}
@@ -258,21 +260,21 @@ async function actFirstTurn(t){
   const defNow=()=>{t.def=defenseCheck(p,o);if(plan.stance==="defend")t.def.resist=true;else if(plan.stance==="attack"){t.def.resist=false;t.def.calm=true}};
   defNow();
   await haiAttack(t);if(G.over)return;
-  if(!t.def.resist&&!t.fin.on)await attackPhase(t);
+  if(!t.def.resist&&!t.fin.on)await deckPhaseFn(p,"attackPhase",attackPhase)(t);
   if(G.over)return;
-  await actorPhase(t);
+  await deckPhaseFn(t.p,"actorPhase",actorPhase)(t);
   if(G.over)return;
   await handPhase(t);
   if(G.over)return;
   await abilityPhase(t);
   if(G.over)return;
   defNow();
-  await rushPhase(t);
+  await deckPhaseFn(t.p,"rushPhase",rushPhase)(t);
   if(G.over)return;
   await haiAttack(t);if(G.over)return;
-  if(!t.def.resist&&!t.fin.on)await attackPhase(t); // 手札や能力で倒せる相手が増えた・スリープした相手がいれば
+  if(!t.def.resist&&!t.fin.on)await deckPhaseFn(p,"attackPhase",attackPhase)(t); // 手札や能力で倒せる相手が増えた・スリープした相手がいれば
   if(G.over)return;
-  await actorPhase(t);
+  await deckPhaseFn(t.p,"actorPhase",actorPhase)(t);
 }
 // 案を決める。コンボ表にあるコンボが組めているなら探索せずにその行動。試しの手番なら探索から渡された案。本番なら探索する
 async function choosePlan(p){

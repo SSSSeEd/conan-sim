@@ -6,6 +6,11 @@
 // 試しの手番では相手もCPUとして動く。相手の手札は見えないので、手札とデッキを混ぜて配り直してから試す
 function searchOn(p){if(window.SEARCH)return true;const s=G.cfg.search;return s?!!s[p.idx]:!!p.cpu}
 
+// 盤面の点数の重み（SeEd の育成メモ8章の5: 重みの自動調整、tools/hill.js）。ap は AP1000 あたりの点
+const EVAL_W0={ev:60,sol:40,win:300,hand:12,file:6,lv:8,ap:4,lp:25,act:15};
+// 席ごとに重みを上書きできる: cfg.aiOff[席] に "w:名前=値" を入れる（bench の -w:hand=16 のように渡す。tools/hill.js が使う）
+function evalW(me){const off=G.cfg.aiOff&&G.cfg.aiOff[me];if(!off||!off.some(x=>x.startsWith("w:")))return EVAL_W0;
+  const w={...EVAL_W0};for(const x of off){const m=/^w:(\w+)=(-?[\d.]+)$/.exec(x);if(m&&m[1] in w)w[m[1]]=+m[2]}return w}
 // 盤面の点数（me から見て）。勝ち負けが最優先、次に証拠、現場、手札、FILE
 function evalState(me){
   const p=G.P[me],o=G.P[1-me];
@@ -15,10 +20,11 @@ function evalState(me){
   const lost=G.over;
   // キーワードの価値: 突撃・迅速は出したばかりでも動ける、ブレットはガードされない、ミスリードは相手の推理を減らす
   const noAct=!!(G.cfg.noAct&&G.cfg.noAct[me]); // 比較実験用（tools/vs.js の search-noact）: 突撃などの価値とアクションの出し方を使わない旧探索
-  const side=q=>{let v=0;for(const x of q.field){v+=(C(x).lv||0)*8+apOf(x)/250+lpOf(x)*25+(x.st==="a"?15:0);
+  const W=evalW(me);
+  const side=q=>{let v=0;for(const x of q.field){v+=(C(x).lv||0)*W.lv+apOf(x)*W.ap/1000+lpOf(x)*W.lp+(x.st==="a"?W.act:0);
     if(noAct)continue;const k=staticKw(x,q);v+=(k.rush?14:0)+(k.rushC||k.rushE?8:0)+(k.swift?14:0)+(k.bullet?10:0)+k.misread*6}return v};
-  const ev=q=>q.ev.length*60+(q.solved?40:0)+(q.solved&&q.ev.length>=q.level?300:0);
-  let v=ev(p)-ev(o)+side(p)-side(o)+(p.hand.length-o.hand.length)*12+(Math.min(p.file.length,9)-Math.min(o.file.length,9))*6;
+  const ev=q=>q.ev.length*W.ev+(q.solved?W.sol:0)+(q.solved&&q.ev.length>=q.level?W.win:0);
+  let v=ev(p)-ev(o)+side(p)-side(o)+(p.hand.length-o.hand.length)*W.hand+(Math.min(p.file.length,9)-Math.min(o.file.length,9))*W.file;
   return lost?-1e5+Math.max(-5000,Math.min(5000,v))/10:v;
 }
 // 試す組み合わせ: 今のCPUのまま / 出せるカードそれぞれ / 何も出さない × ネクストヒントあり・なし
