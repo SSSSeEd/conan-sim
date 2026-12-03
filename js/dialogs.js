@@ -201,7 +201,7 @@ function chooseStack(title,body,cards,{max=1,okLabel="決定",outside=null,pre=[
   const groups=[];const byN=new Map();
   for(const x of cards){let g=byN.get(x.n);if(!g){g={n:x.n,all:[]};byN.set(x.n,g);groups.push(g)}g.all.push(x)}
   return modal((m,done)=>{
-    m.insertAdjacentHTML("beforeend",`<div class="mt">${esc(title)}</div>${body?`<div class="mb">${hl(body)}</div>`:""}<div class="vpick"><span class="meta">選んだ順:</span><div class="cards"></div></div>${outside?'<div class="row"><input class="vout" placeholder="🔍 デッキに無いカードを名前で探す（例: 安室）" style="flex:1;min-width:0" aria-label="デッキに無いカードを名前で探す"></div><div class="addres vres"></div>':""}<div class="cards vstacks"></div><div class="opts"></div>`);
+    m.insertAdjacentHTML("beforeend",`<div class="mt">${esc(title)}</div>${body?`<div class="mb">${hl(body)}</div>`:""}<div class="vpick"><span class="meta">選んだ順:</span><div class="cards"></div></div>${outside?'<div class="row"><input class="vout" placeholder="🔍 デッキに無いカードを名前・番号で探す（例: 安室、D08003）" style="flex:1;min-width:0" aria-label="デッキに無いカードを名前か番号で探す"></div><div class="addres vres"></div>':""}<div class="cards vstacks"></div><div class="opts"></div>`);
     m.classList.add("choosing");const sel=pre.filter(x=>cards.includes(x));const pickBox=m.querySelector(".vpick .cards"),box=m.querySelector(".vstacks");
     const ok=document.createElement("button");ok.className="primary";
     const upd=()=>{
@@ -218,9 +218,9 @@ function chooseStack(title,body,cards,{max=1,okLabel="決定",outside=null,pre=[
       inp.oninput=()=>{const q=inp.value.trim();res.innerHTML="";if(!q)return;const seen=new Set(),hit=[];
         const nz=t=>t.normalize("NFKC").replace(/[\u3041-\u3096]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+0x60)).replace(/[\s・＆&]/g,"").toLowerCase(); // ひらがなでもカタカナの名前に当たる
         const qq=nz(q);let off=0;
-        for(const k of window.CARD_DB){if(k.t!=="キャラ"&&k.t!=="イベント"||seen.has(k.i)||!nz(k.nm).includes(qq))continue;seen.add(k.i);if(!canPlayColor(k,outside)){off++;continue}hit.push(k)}
-        if(!hit.length)res.innerHTML=`<div class="meta">見つかりません${off?`（色が合わないカードが${off}件あります。デッキの事件の色で使えるカードだけ出します）`:"（名前の一部を、漢字かカタカナで入れてみてください）"}</div>`;
-        for(const k of hit.slice(0,12)){const b=document.createElement("button");b.textContent=`${k.t==="キャラ"?"Lv"+k.lv:"イベント"} ${k.nm}${k.ap!=null?" AP"+k.ap:""}（${k.c}）`;b.title=(k.hr||k.f||"").slice(0,120);b.onclick=()=>done({outside:k,sel:sel.slice()});res.appendChild(b)}
+        for(const k of window.CARD_DB){if(k.t!=="キャラ"&&k.t!=="イベント"||seen.has(k.i)||!(nz(k.nm).includes(qq)||nz(k.n||"").includes(qq)))continue;seen.add(k.i);if(!canPlayColor(k,outside)){off++;continue}hit.push(k)}
+        if(!hit.length)res.innerHTML=`<div class="meta">見つかりません${off?`（色が合わないカードが${off}件あります。デッキの事件の色で使えるカードだけ出します）`:"（名前の一部（漢字かカタカナ）か、カード番号を入れてみてください）"}</div>`;
+        for(const k of hit.slice(0,12)){const b=document.createElement("button");b.textContent=`${k.t==="キャラ"?"Lv"+k.lv:"イベント"} ${k.nm}${k.ap!=null?" AP"+k.ap:""}（${k.c}）${k.n}`;b.title=(k.hr||k.f||"").slice(0,120);b.onclick=()=>done({outside:k,sel:sel.slice()});res.appendChild(b)}
         if(hit.length>12)res.insertAdjacentHTML("beforeend",`<div class="meta">ほか${hit.length-12}件。名前をもう少し入力してください</div>`)}}
   });
 }

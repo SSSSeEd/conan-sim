@@ -196,7 +196,7 @@ function renderFill(){
       L.appendChild(r)}}
   const addIn=document.getElementById("fillAdd"),addRes=document.getElementById("fillAddRes");
   addIn.oninput=()=>{const q=addIn.value.trim();addRes.innerHTML="";if(!q)return;
-    const seen=new Set(),hit=[];for(const k of window.CARD_DB){if(k.t!=="キャラ"&&k.t!=="イベント")continue;if(BANNED.includes(k.i)||seen.has(k.i)||!k.nm.includes(q))continue;seen.add(k.i);hit.push(DB[rep[k.i]||k.n]||k)}
+    const seen=new Set(),hit=[];for(const k of window.CARD_DB){if(k.t!=="キャラ"&&k.t!=="イベント")continue;if(BANNED.includes(k.i)||seen.has(k.i)||!(k.nm.includes(q)||(k.n||"").toUpperCase().includes(q.toUpperCase())))continue;seen.add(k.i);hit.push(DB[rep[k.i]||k.n]||k)}
     hit.sort((a,b)=>(b.t==="キャラ"?b.lv||0:-1)-(a.t==="キャラ"?a.lv||0:-1));
     for(const k of hit.slice(0,12)){const b=document.createElement("button");b.textContent=`${k.t==="キャラ"?"Lv"+k.lv:"イベント"} ${k.nm}（${k.c}）${isCulprit(k)?"・犯人":""}`;
       b.onclick=()=>{const c=counts(),mx=LIMIT1.includes(k.i)?1:3;c[k.i]=Math.min(mx,(c[k.i]||0)+1);write(c)};addRes.appendChild(b)}
@@ -305,7 +305,7 @@ function renderVerify(go){
   const B=document.getElementById("vfBox");if(!B)return;
   const all=verifyRecords();const fmt=s=>s?new Date(s).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
   const deckNm=i=>{const t=document.getElementById("dk"+i);if(!t)return"?";const d=parseDeckText(t.value);try{return deckLabel(d)}catch(e){return"?"}};
-  B.innerHTML=`<div class="hint">手札公開の対戦動画を、2人分を自分で操作して再現するモードです。初手・マリガン・毎ターンのドローで、山札（まだ見えていないカード）から次に来るカードを選べます（選ばなければランダム）。効果で引くときは、デッキの枚数をタップ→「【検証】次に来るカードを選ぶ…」。山札から公開して手札に加えたカード（効果の候補に無いとき）は「【検証】公開して手札に加える…」。デッキは下の欄で選べます（マイデッキ・基本デッキ。「対戦」タブの選択と同じ）。デッキが公開されていない動画は、近いデッキで始め、デッキに無いカードが出たらカードを選ぶ画面の上の「🔍 デッキに無いカードを名前で探す」から入れます（山札のまだ見えていない1枚とランダムに差し替え、記録に残ります）。手札が見えない動画では手札も裏向きになり、場に出すときや公開されたときに手札をタップして中身を選びます。FILEには中身を決めない裏向きのカードが置かれ（山札の枚数はふつうに減ります）、ネクストヒントで手札に来たときに中身を選べます。手札・証拠のカードを入れ替えたいときは、デッキ・証拠の枚数をタップ→「【検証】…山札と入れ替える…」。<br>選んだカードと実際に出た順は自動で記録され、下の「検証データを書き出す」でまとめてファイルにできます。CPU・通常の対戦には影響しません。</div>
+  B.innerHTML=`<div class="hint">手札公開の対戦動画を、2人分を自分で操作して再現するモードです。初手・マリガン・毎ターンのドローで、山札（まだ見えていないカード）から次に来るカードを選べます（選ばなければランダム）。効果で引くときは、デッキの枚数をタップ→「【検証】次に来るカードを選ぶ…」。山札から公開して手札に加えたカード（効果の候補に無いとき）は「【検証】公開して手札に加える…」。デッキは下の欄で選べます（マイデッキ・基本デッキ。「対戦」タブの選択と同じ）。デッキが公開されていない動画は、近いデッキで始め、デッキに無いカードが出たらカードを選ぶ画面の上の「🔍 デッキに無いカードを名前・番号で探す」から入れます（山札のまだ見えていない1枚とランダムに差し替え、記録に残ります）。手札が見えない動画では手札も裏向きになり、場に出すときや公開されたときに手札をタップして中身を選びます。FILEには中身を決めない裏向きのカードが置かれ（山札の枚数はふつうに減ります）、ネクストヒントで手札に来たときに中身を選べます。手札・証拠のカードを入れ替えたいときは、デッキ・証拠の枚数をタップ→「【検証】…山札と入れ替える…」。<br>選んだカードと実際に出た順は自動で記録され、下の「検証データを書き出す」でまとめてファイルにできます。CPU・通常の対戦には影響しません。</div>
    ${[0,1].map(i=>`<div class="row"><span>${i?"上側":"下側"}: <b>${esc(deckNm(i))}</b></span><select class="vdk" data-i="${i}" aria-label="${i?"上側":"下側"}のデッキ" style="flex:1;min-width:0"><option value="">デッキを変える…（マイデッキ・基本デッキ）</option>${deckOptions(i,false).replace(/ selected/g,"")}</select></div>`).join("")}
    <div class="row"><input id="vnote" placeholder="再現元メモ（動画URL・時刻・プレイヤー名など）" style="flex:1;min-width:0" aria-label="再現元メモ"></div>
    <div class="row"><label title="手札が映らない動画用。ドローした手札も中身を決めない裏向きになり、場に出すときに手札をタップして中身を選びます"><input type="checkbox" id="vhid"> 手札が見えない動画（手札は使うときに選ぶ）</label></div>
