@@ -1,6 +1,6 @@
 "use strict";
 // デッキ専用CPU 3つ（黄単警察学校組・白単キッド・黄単松田ミッドレンジ）。方針は notes/deck-cpu-drafts-2026-12-01.md（SeEd「概ね良い」）
-// どれも「手札のカードを使う優先度への加点」だけ（aoshonen.js と同じ形）。スイッチは deckKei / deckKid / deckMat（既定オフ、AI_OFF0）
+// どれも「手札のカードを使う優先度への加点」だけ（aoshonen.js と同じ形）。スイッチは deckKei / deckKid / deckMat（3つとも既定オン、AI_SWITCH。12/01 の測定で採用）
 (function(){
 const all=p=>[...p.hand,...p.deck,...p.field,...p.file,...p.rm,...(p.ev||[])];
 const cnt=(p,id)=>all(p).filter(x=>x.n===id).length;
