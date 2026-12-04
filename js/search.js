@@ -68,15 +68,19 @@ function cloneState(v){const seen=new Map();
     const pr=Object.getPrototypeOf(x);if(pr!==Object.prototype&&pr!==null){y=structuredClone(x);seen.set(x,y);return y}
     y={};seen.set(x,y);for(const k in x)y[k]=cp(x[k]);return y};
   return cp(v)}
+// ownShuf（T2、既定オフで実験中 12/04）: 試しの中で自分の山札が本物の順番のままだと、手番中に引く効果で「本当に次に引くカード」を知って案を比べてしまう（カンニング）。
+//   自分の山札のうち、順番を知らないカード（混ぜたあと動いていない＝印 dz）の位置だけを混ぜ直す。デッキの上に戻した・下に移したなど、順番を知っているカードは位置を残す
+function shufOwn(q){const pos=[];for(let i=0;i<q.deck.length;i++)if(q.deck[i].dz)pos.push(i);
+  const xs=shuffle(pos.map(i=>q.deck[i]));pos.forEach((i,k)=>{q.deck[i]=xs[k]})}
 // 盤面をコピーして1つの組み合わせを試す。終わったら元の盤面に戻す
 async function rollout(p,plan){
   const real=G;
   const g=cloneState({...real,rec:null,dlog:null,undo:[],ui:{mode:null}});
   g.sim={plan,planFor:p.idx,next:null,stage:0};for(const q of g.P)q.cpu=true;
   // 相手の手札は見えないので、相手の手札とデッキを混ぜて配り直す（同じ枚数）
-  redealOpp(g.P[1-p.idx],p);
-  G=g;let v;
-  try{await cpuTurn(g.P[p.idx]);if(g.sim.next)await g.sim.next;v=evalState(p.idx)}
+  G=g;let v; // 配り直しは G を試しの盤面にしてから（Node の道具では、試しの中の乱数は CPU 側の線を使う。tools/headless.js）
+  try{redealOpp(g.P[1-p.idx],p);if(ai2(p,"ownShuf"))shufOwn(g.P[p.idx]);
+    await cpuTurn(g.P[p.idx]);if(g.sim.next)await g.sim.next;v=evalState(p.idx)}
   catch(e){console.warn("search",e);v=-1e9}
   finally{G=real}
   if(g.sim.rushSeen)ROLL_RUSH=true; // この手番に、起きたまま（突撃・迅速で）アクションできるキャラがいた → アクション先も試す
