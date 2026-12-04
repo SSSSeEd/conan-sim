@@ -179,6 +179,8 @@ function deckCpu(p){if(!window.DECK_CPU||!ai2(p,"deck"))return null;
   return p.deckCpu?DECK_CPU[p.deckCpu]:null} // 関数は探索の盤面コピーに入れられないので、席には名前だけ持つ
 function deckHook(p,name,...a){const d=deckCpu(p);return d&&d[name]?d[name](p,...a)||0:0}
 // deckPhaseFn: デッキ別CPUが手番の段階（rushPhase・attackPhase・actorPhase）を丸ごと上書き（オーバーロード）するとき、その関数を返す。無ければ共通の段階のまま（SeEd 12/3「専用にしたら？オーバーロードする感じで」）
+// deckAbCan: デッキ別CPUが宣言能力を使うかの判断（aiCan）を上書きするとき（DECK_CPU[k].abCan(p,x,ab,既定)→true/false）。無ければ既定のまま
+function deckAbCan(p,x,ab,def){const d=deckCpu(p);return d&&d.abCan?!!d.abCan(p,x,ab,def):def}
 const deckPhaseFn=(p,name,f)=>{const d=deckCpu(p),g=d&&d.phases&&d.phases[name];return g&&g.on(p)?g.run:f};
 // 局面の区切り（デッキ別CPUと対戦データの集計で共通）: 序盤=FILE4以下 / 終盤=解決編で証拠があと3以内 / それ以外は中盤
 const deckPhase=p=>p.solved&&p.ev.length>=p.level-3?"late":p.file.length<=4&&!p.solved?"early":"mid";
@@ -289,7 +291,7 @@ async function abilityPhase({p,plan,step}){
     for(const x of [...p.field,p.caseC,...p.hand,...areaCards(p)]){
       for(const ab of FX.abilities(p,x)){
         if(!ab.ok||ab.noAi)continue;
-        const def=plan.ab==="none"?false:(plan.ab==="force"||!ab.aiCan||!!ab.aiCan(p,x));
+        const def=plan.ab==="none"?false:plan.ab==="force"?true:deckAbCan(p,x,ab,!ab.aiCan||!!ab.aiCan(p,x));
         if(!(G.sim&&G.sim.explore?explore(p,"能力",[false,true],+def,o=>`${o?"使う":"使わない"}: ${C(x).nm}(${x.n}) ${ab.label}`):def))continue;
         G.ui.act={a:x,t:null};await FX.useAbility(p,x,ab);await step();used=true;break}
       if(used||G.over)break}
