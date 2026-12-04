@@ -14,11 +14,11 @@
 const os=require("os"),path=require("path"),{fork}=require("child_process");
 
 function parseArgs(argv){
-  const o={stop:"sprt",p1:0.52,h0:false,flag:argv[0],pairs:process.env.BENCH_PAIR2?2000:1000,decks:"env",seed:1,jobs:os.cpus().length,search:true,early:true,deck:null};
+  const o={stop:"sprt",p1:0.52,h0:true,flag:argv[0],pairs:process.env.BENCH_PAIR2?2000:1000,decks:"env",seed:1,jobs:os.cpus().length,search:true,early:true,deck:null};
   for(let i=1;i<argv.length;i++){const a=argv[i];
     if(a==="--decks")o.decks=argv[++i];else if(a==="--deck")o.deck=argv[++i];else if(a==="--seed")o.seed=+argv[++i];else if(a==="--jobs")o.jobs=+argv[++i];
     else if(a==="--nosearch")o.search=false;else if(a==="--full")o.early=false;
-    else if(a==="--stop")o.stop=argv[++i];else if(a==="--p1")o.p1=+argv[++i];else if(a==="--sprt-h0")o.h0=true;else if(/^\d+$/.test(a))o.pairs=+a;else throw new Error("不明な引数: "+a)}
+    else if(a==="--stop")o.stop=argv[++i];else if(a==="--p1")o.p1=+argv[++i];else if(a==="--sprt-h0")o.h0=true;else if(a==="--no-h0")o.h0=false;else if(/^\d+$/.test(a))o.pairs=+a;else throw new Error("不明な引数: "+a)}
   if(!o.flag)throw new Error("機能を指定してください（例: +threat2 / -fin2 / none）");
   return o}
 // 機能の指定 → A の席の AI_OFF（既定 AI_OFF0 から足し引き）
@@ -117,7 +117,7 @@ async function main(){
   //   単位は1組の点（0〜1）。正規近似の SPRT: H0 平均0.5 / H1 平均p1、分散は組の点の標本分散。LLR=(p1−0.5)/σ²×Σ(x−(0.5+p1)/2)
   //   境界 ±ln(0.95/0.05)=±2.94（α=β=0.05）。1組ごとに見てよい（何度のぞいても誤りの確率が保たれる）。最低でも1割の組は回す（考察の材料を残す、SeEd 11/25）
   //   良くなる側（H1 平均p1）と悪くなる側（H1' 平均1−p1）の2本を並べて見る。どちらかの上の境界 → 打ち切り（その向きに p1 ほどの差がある見込み）。
-  //   良くなる側の下の境界（「p1ほどの差は無い」）で止めるのは --sprt-h0 のときだけ（SeEd 11/25 の「差が出そうにないでは止めない」を変えることになるので、SeEd が決める）
+  //   両側の下の境界（「p1ほどの差は無い」）でも止める（SeEd 12/04 の決定。11/25 の「差が出そうにないでは止めない」を置き換え）。--no-h0 で止めない
   const sprt=()=>{const {n,m,sd}=stat();if(n<Math.max(20,o.pairs*0.1)||n>=o.pairs||stop)return;const v=Math.max(sd*sd,1e-4),A=Math.log(0.95/0.05);
     const up=(o.p1-0.5)/v*n*(m-(0.5+o.p1)/2),dn=(0.5-o.p1)/v*n*(m-(1.5-o.p1)/2),P=(o.p1*100).toFixed(1);
     if(up>=A)stop=`SPRTで打ち切り（${n}組の時点でLLR ${up.toFixed(2)}≥${A.toFixed(2)}: 勝率${P}%ほどの改善がある見込み）`;

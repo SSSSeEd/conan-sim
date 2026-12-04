@@ -11,20 +11,20 @@
 //   node tools/cycle.js review -a,-b,-c [--log "ふりかえり" "直近の採用"]
 //                                                定期ふりかえり（5周ごと）: 直近で採用したスイッチをまとめて切ったCPUと比べる。seed 2・1000組（4000戦）・打ち切りなし。
 //                                                新CPU(A)＝まとめて切った側なので、50%より下なら「まとめても効いている」
-// 機能の書き方は bench と同じ（+x=既定オフをオン / -x=既定オンをオフ / カンマで複数）。--full で途中打ち切りをしない。
+// 機能の書き方は bench と同じ（+x=既定オフをオン / -x=既定オンをオフ / カンマで複数）。--full で途中打ち切りをしない。--no-h0 で SPRT の「差なし」では止めない（理屈では効くはずなのに差なしで止まった変更の測り直し）。
 "use strict";
 const {spawnSync}=require("child_process"),fs=require("fs"),path=require("path");
 const ROOT=path.resolve(__dirname,"..");
 const FIXED={seed:1,pairs:1000,decks:"env"}; // 1組4戦（T3、12/04。以前は1組2戦×2000組）。どちらも4000戦
 const HUMAN=path.join(ROOT,"human-logs"); // 人の詳しい対戦ログ（アプリの記録タブ → 詳しい対戦ログ → JSON保存）を置く場所 // 本測定の固定条件。変えたときは必ず CPULOG.md の条件欄に書く
 const [mode,...rest]=process.argv.slice(2);
-const opt={full:false,deck:null,log:null,note:"",same:null};const pos=[];
+const opt={noH0:false,full:false,deck:null,log:null,note:"",same:null};const pos=[];
 for(let i=0;i<rest.length;i++){const a=rest[i];
-  if(a==="--full")opt.full=true;else if(a==="--same")opt.same=rest[i+1]&&!rest[i+1].startsWith("--")?rest[++i]:"origin/main";else if(a==="--deck")opt.deck=rest[++i];else if(a==="--note")opt.note=rest[++i];
+  if(a==="--full")opt.full=true;else if(a==="--no-h0")opt.noH0=true;else if(a==="--same")opt.same=rest[i+1]&&!rest[i+1].startsWith("--")?rest[++i]:"origin/main";else if(a==="--deck")opt.deck=rest[++i];else if(a==="--note")opt.note=rest[++i];
   else if(a==="--log"){opt.log=[rest[++i],rest[++i]]}else pos.push(a)}
 function bench(flag,pairs,{full,seed=FIXED.seed}={}){
   const args=[path.join(__dirname,"bench.js"),flag,String(pairs),"--seed",String(seed),"--decks",FIXED.decks];
-  if(opt.deck)args.push("--deck",opt.deck);if(full)args.push("--full");
+  if(opt.deck)args.push("--deck",opt.deck);if(full)args.push("--full");if(opt.noH0)args.push("--no-h0");
   const r=spawnSync("node",args,{cwd:ROOT,encoding:"utf8",maxBuffer:1<<28,stdio:["ignore","pipe","inherit"]});
   if(r.status)throw new Error("bench が失敗しました");
   const s=r.stdout,j=JSON.parse(s.slice(s.indexOf("{"),s.lastIndexOf("}")+1));return {j,tail:s.slice(s.lastIndexOf("}")+1).trim()}}
