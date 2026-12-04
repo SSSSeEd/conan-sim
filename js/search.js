@@ -60,10 +60,18 @@ function knownOpp(o,p){return ai2(p,"known")?o.hand.filter(x=>x.kn):[]}
 function redealOpp(o,p){
   const kn=knownOpp(o,p),unk=o.hand.filter(x=>!kn.includes(x));
   const pool=shuffle([...unk,...o.deck]);o.hand=[...kn,...pool.slice(0,unk.length)];o.deck=pool.slice(unk.length)}
+// 盤面のコピー（structuredClone と同じ結果: 同じオブジェクトを2か所から指していればコピーでも同じ1つを指す）。
+//   盤面は配列・ふつうのオブジェクト・数・文字列だけなので、JSで直接たどるほうが structuredClone（いったん直列化する）より速い。Map/Set/Date などが来たら structuredClone に任せる
+function cloneState(v){const seen=new Map();
+  const cp=x=>{if(x===null||typeof x!=="object")return x;let y=seen.get(x);if(y!==undefined)return y;
+    if(Array.isArray(x)){y=new Array(x.length);seen.set(x,y);for(let i=0;i<x.length;i++)if(i in x)y[i]=cp(x[i]);return y}
+    const pr=Object.getPrototypeOf(x);if(pr!==Object.prototype&&pr!==null){y=structuredClone(x);seen.set(x,y);return y}
+    y={};seen.set(x,y);for(const k in x)y[k]=cp(x[k]);return y};
+  return cp(v)}
 // 盤面をコピーして1つの組み合わせを試す。終わったら元の盤面に戻す
 async function rollout(p,plan){
   const real=G;
-  const g=structuredClone({...real,rec:null,dlog:null,undo:[],ui:{mode:null}});
+  const g=cloneState({...real,rec:null,dlog:null,undo:[],ui:{mode:null}});
   g.sim={plan,planFor:p.idx,next:null,stage:0};for(const q of g.P)q.cpu=true;
   // 相手の手札は見えないので、相手の手札とデッキを混ぜて配り直す（同じ枚数）
   redealOpp(g.P[1-p.idx],p);

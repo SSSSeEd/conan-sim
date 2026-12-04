@@ -195,7 +195,7 @@ function bestHand(p,viaHint){
     if(c.t==="キャラ"&&/【登場時】[^\n]*(リムーブ|スタン)/.test(c.f||"")&&FX.has(x,"enter"))v+=25;
     if(c.t==="キャラ"&&p.field.length>=fieldMax(p))v-=30;
     return v+deckHook(p,"play",x)};
-  return cs.sort((a,b)=>score(b)-score(a))[0]||null}
+  const sc=new Map(cs.map(x=>[x,score(x)]));return cs.sort((a,b)=>sc.get(b)-sc.get(a))[0]||null}
 // SeEd:「烏丸蓮耶の影」「小さくなった名探偵」のようにFILEの枚数で出せるレベルが決まるイベントは、先にアシストしてから使う
 const fileEv=x=>!!x&&C(x).t==="イベント"&&/手札から自分のFILEエリアの枚数以下のレベル/.test(C(x).f||"");
 const fileRef=x=>!!x&&/FILE/.test(C(x).f||"");
@@ -422,7 +422,9 @@ async function partnerPhase({p,step}){
 // ---- 対象選びの点数（2026-11-14 回答フォーム30問 → simulator/cpu-judgment-survey-2026-11-14.md） ----
 // how: "rm"=リムーブ / "bt"=デッキの下 / "st"=スタン。場にいる間に効く強いカード・アクティブなミスリードを最優先で消す。登場時のみは使用済みで優先度が下がる
 // スタンは宣言スリープ持ち・登場時のみ向き、デッキの下はカットイン／ヒラメキ／リムーブエリアから回収できるカードを避ける
-function tgtInfo(x){const c=C(x),f=c.f||"",L=f.split("\n");
+const TGT_INFO=new Map(); // 効果文だけで決まるので、同じ効果文は1回だけ調べる（速さのため）
+function tgtInfo(x){const f=C(x).f||"";let r=TGT_INFO.get(f);if(!r){r=tgtInfo0(f);TGT_INFO.set(f,r)}return r}
+function tgtInfo0(f){const L=f.split("\n");
   const decl=L.filter(l=>/【宣言】/.test(l)),pers=L.filter(l=>/【(自分|相手)ターン中】/.test(l)&&!/【現場リムーブ時】/.test(l)),enter=L.some(l=>/【登場時】/.test(l));
   return {pers:pers.length>0,decl:decl.length>0,declSleep:decl.some(l=>/【スリープ】/.test(l)),enterOnly:enter&&!pers.length&&!decl.length,
     helper:[...decl,...pers].some(l=>/(他の|自分の)[^。]{0,14}キャラ/.test(l)),recur:/【カットイン】|【ヒラメキ】|リムーブエリア/.test(f)}}

@@ -22,8 +22,10 @@ function load({seed=1,files=FILES,init={}}={}){
     localStorage:{getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}},
     location:{protocol:"file:",hostname:"",href:"file:///"},structuredClone,
     SIM_TURBO:1,SIM_FAST:1,...init};
-  w.window=w;w.self=w;w.globalThis=w;
-  const ctx=vm.createContext(w);
+  // DONT_CONTEXTIFY: ふつうのグローバルを持つ箱を作る。普通の vm.createContext(w) だと、G・C・DB などのグローバルを読むたびに
+  //   Node の仲介（インターセプタ）を通り、数十倍遅い（2026-12-04 計測: 単純な読み出しで約60倍）。動き（乱数・結果）は同じ
+  const ctx=vm.constants&&vm.constants.DONT_CONTEXTIFY?vm.createContext(vm.constants.DONT_CONTEXTIFY):vm.createContext({});
+  Object.assign(ctx,w);ctx.window=ctx;ctx.self=ctx;
   vm.runInContext("Math.random=__rnd",Object.assign(ctx,{__rnd:rnd}));
   for(const f of files)vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),ctx,{filename:f});
   vm.runInContext(UI_STUB,ctx,{filename:"headless-ui"});

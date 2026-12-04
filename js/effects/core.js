@@ -27,7 +27,8 @@ const faceDownSet=x=>(x.set||[]).filter(s=>!s.up);
 // AI用の評価: 相手のカードほど・レベルが高いほど優先
 const aiScoreTarget=(p,x,how)=>(isOpp(p,x)?1000:-1000)+(how&&window.aiTgtScore?aiTgtScore(p,x,how):lvOf(x)*10+apOf(x)/1000);
 const tgtHow=t=>/スタン/.test(t||"")?"st":/デッキの下/.test(t||"")?"bt":/リムーブ/.test(t||"")?"rm":null; // chooseChar の title から除去の種類を読む
-const aiBestTargets=(p,n=1,how)=>cs=>cs.slice().sort((a,b)=>aiScoreTarget(p,b,how)-aiScoreTarget(p,a,how)).filter(x=>isOpp(p,x)).slice(0,n);
+// 点数は1枚1回だけ計算してから並べる（比べるたびに計算し直すと重い。点数は盤面を変えない純粋な計算なので、並びは同じ）
+const aiBestTargets=(p,n=1,how)=>cs=>{const sc=new Map(cs.map(x=>[x,aiScoreTarget(p,x,how)]));return cs.slice().sort((a,b)=>sc.get(b)-sc.get(a)).filter(x=>isOpp(p,x)).slice(0,n)};
 const aiCardValue=(p,x)=>{const c=C(x);let v=lvOf(x);if(c.ci)v+=2;if(c.t==="キャラ"&&lvOf(x)<=p.file.length+2)v+=3;if(!canPlayColor(c,p))v-=5;
   if(typeof ai2==="function"&&ai2(p,"val2"))v+=aiCardValue2(p,x,c);return v};
 // val2（段階⑥）: 人間の捨て方に寄せる足し引き。SeEd「被りを捨て名前違いを残す」（実況 11/22 T4）・人と差の表 2-3 の a/b/c

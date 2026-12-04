@@ -28,6 +28,9 @@ const setEvents=x=>(x.set||[]).filter(s=>s.up&&!s.under).map(s=>s.c);
 // ================= フック（本体から呼ばれる） =================
 const def=x=>x&&x.negT&&G&&x.negT===G.turnNo?null:DEF[idOf(x)]; // 「元の能力を無効にする」（遠山和葉 B04018）されたキャラは、このターン効果なし
 const def0=x=>DEF[idOf(x)];
+// mayHave(x,k): 効果の表で k（apAura など）を持つカードか（カード番号 n の集まりで先にふるい分ける。速さのため）。持っていそうなら、そのあと今まで通り def(x) を見る
+const DEF_K={};
+function mayHave(x,k){let s=DEF_K[k];if(!s){s=DEF_K[k]=new Set();for(const n in DB){const d=DEF[DB[n].i];if(d&&d[k])s.add(n)}}return s.has(x.n)}
 const FX={
   has:(x,k)=>!!(def(x)&&def(x)[k]),
   async enter(p,x){
@@ -96,7 +99,7 @@ const FX={
     const cd=def(p.caseC);if(cd&&cd.handBlock&&C(x).t==="キャラ"){const r=cd.handBlock(p,x);if(r)return r} // 事件が課す「手札から使用できない」（集められた名探偵 など）
    const d=def(x);return d&&d.useBlock?d.useBlock(p,x):null},
   lvBonus(x){const p=G&&G.P.find(q=>q.field.includes(x));if(!p)return 0;let b=0;const d=def(x);if(d&&d.lvSelf)b+=d.lvSelf(p,x)||0;
-    for(const q of G.P)for(const y of q.field){const d=def(y);if(d&&d.lvAura)b+=d.lvAura(q,y,x)||0}return b},
+    for(const q of G.P)for(const y of q.field){if(!mayHave(y,"lvAura"))continue;const d=def(y);if(d&&d.lvAura)b+=d.lvAura(q,y,x)||0}return b},
   async onGuarded(p,actor,guard,target){actor.guardedT=G.turnNo;const d=def(actor); // アクションがガードされた（京極真 B09041）
     if(d&&d.onGuarded&&p.field.includes(actor))await fxIf(p,actor,"ガードされたとき",()=>d.onGuarded(p,actor,guard))
     const o=opp(p);for(const y of o.field.slice()){const e=def(y);if(e&&e.onAllyGuard&&o.field.includes(y))await fxIf(o,y,"ガード",()=>e.onAllyGuard(o,y,guard,target))}}, // 自分のキャラがガードしたとき（千葉和伸 B04073）。target=指定されていたキャラ（事件なら null）
@@ -191,13 +194,15 @@ const FX={
     if(G.contact&&(G.contact.a===x||G.contact.d===x))b+=2000*(x.set||[]).filter(s=>s.up&&idOf(s.c)==="0019").length; // シャッフルロマンス
     const d=def(x);if(d&&d.apSelf)b+=d.apSelf(p,x)||0;
     for(const s of setEvents(x)){const e=def(s);if(e&&e.setAp)b+=e.setAp(p,x)||0} // setAp: セットされたイベントが与えるAP（せんぷう剣 など）
-    for(const q of G.P)for(const y of [...q.field,...areaCards(q)]){const e=def(y);if(e&&e.apAura&&(!inArea(q,y)||e.partnerToo))b+=e.apAura(q,y,x)||0}
+    for(const q of G.P){for(const y of q.field){if(!mayHave(y,"apAura"))continue;const e=def(y);if(e&&e.apAura&&(!inArea(q,y)||e.partnerToo))b+=e.apAura(q,y,x)||0} // areaCards と同じ並び（現場→パートナー→pa）。配列を作らずに回す（速さのため）
+      if(q.pLoc==="area"&&mayHave(q.partner,"apAura")){const y=q.partner,e=def(y);if(e&&e.apAura&&e.partnerToo)b+=e.apAura(q,y,x)||0}
+      for(const y of q.pa){if(!mayHave(y,"apAura"))continue;const e=def(y);if(e&&e.apAura&&(!inArea(q,y)||e.partnerToo))b+=e.apAura(q,y,x)||0}}
     return b},
   keepStun(p){return opp(p).field.some(y=>idOf(y)==="0301"&&partnerIs(opp(p),"白"))}, // 怪盗キッド B03046
   canGuardSleeping:x=>!!(def(x)&&def(x).guardWhileSleeping&&(def(x).guardWhileSleeping===true||def(x).guardWhileSleeping(ownerOf(x),x)))||(x.guardT||0)>=G.turnNo,
   // handLevel: 手札のこのカード自身のレベル。handLvAura: 現場のキャラが手札のカードのレベルを増減（鉄刃 B06047）
   handLevel(p,x){const d=def(x);const own=d&&d.handLevel?d.handLevel(p,x):null;let a=0;
-    for(const y of p.field){const e=def(y);if(e&&e.handLvAura)a+=e.handLvAura(p,y,x)||0}
+    for(const y of p.field){if(!mayHave(y,"handLvAura"))continue;const e=def(y);if(e&&e.handLvAura)a+=e.handLvAura(p,y,x)||0}
     return a?Math.max(0,(own??(C(x).lv||0))+a):own},
   // イベントがキャラにセットされたとき（setEventOn から。鉄刃 B06046・B06047）
   async onSet(p,h,c){const d=def(h);if(d&&d.onSet&&p.field.includes(h))await fxIf(p,h,"セット",()=>d.onSet(p,h,c))},
