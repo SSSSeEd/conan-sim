@@ -1,21 +1,21 @@
 // CPU改良の1周を、いつも同じ条件で回す入口。測り方の中身は tools/bench.js（ペア比較・95%の幅）。ここは「条件の固定」と「記録の1行」だけ。
 // 手順の説明は CPULOG.md の先頭。
-//   node tools/cycle.js pre   +x [--deck 名前]   事前測定: 150組（300戦）。案がどれくらい選ばれるか（1戦あたりの回数）と暫定勝率を見る。数分
-//   node tools/cycle.js check [--same [基準]]     回帰チェック: tools/test.js ＋ 同じCPU同士100組（200戦）がすべて1勝1敗になること。数分
+//   node tools/cycle.js pre   +x [--deck 名前]   事前測定: 75組（300戦）。案がどれくらい選ばれるか（1戦あたりの回数）と暫定勝率を見る。数分
+//   node tools/cycle.js check [--same [基準]]     回帰チェック: tools/test.js ＋ 同じCPU同士50組（200戦）がすべて2勝2敗（先攻が同じ2戦が同じ試合）になること。数分
 //                                                --same: 動きを変えない整理のとき。基準（既定 origin/main）のコードと今のコードで、同じ乱数の60戦の全ログが一致するか（tools/golden.js）
 //   node tools/cycle.js queue                    CPUQUEUE.txt の未実行の行を、check のあと上から順に run --log で回す（夜の定期実行用）
 //   node tools/cycle.js run   +x [--deck 名前] [--log "仮説" "変更"] [--note "メモ"]
-//                                                本測定: seed 1・環境16デッキ・2000組（4000戦）。--log を付けると cpulog/YYYY-MM.md（その月）に1行足す。1戦0.4秒前後で20〜40分
+//                                                本測定: seed 1・環境16デッキ・1000組（1組4戦＝4000戦）。--log を付けると cpulog/YYYY-MM.md（その月）に1行足す。1戦0.4秒前後で20〜40分
 //                                                human-logs/ に人の詳しい対戦ログ（JSON）があれば、人間との一致度（既定CPU→新CPU）も測って行に入れる
 //   node tools/cycle.js agree +x                 人間との一致度だけ測る（human-logs/*.json、tools/agree.js）
 //   node tools/cycle.js review -a,-b,-c [--log "ふりかえり" "直近の採用"]
-//                                                定期ふりかえり（5周ごと）: 直近で採用したスイッチをまとめて切ったCPUと比べる。seed 2・2000組・打ち切りなし。
+//                                                定期ふりかえり（5周ごと）: 直近で採用したスイッチをまとめて切ったCPUと比べる。seed 2・1000組（4000戦）・打ち切りなし。
 //                                                新CPU(A)＝まとめて切った側なので、50%より下なら「まとめても効いている」
 // 機能の書き方は bench と同じ（+x=既定オフをオン / -x=既定オンをオフ / カンマで複数）。--full で途中打ち切りをしない。
 "use strict";
 const {spawnSync}=require("child_process"),fs=require("fs"),path=require("path");
 const ROOT=path.resolve(__dirname,"..");
-const FIXED={seed:1,pairs:2000,decks:"env"};
+const FIXED={seed:1,pairs:1000,decks:"env"}; // 1組4戦（T3、12/04。以前は1組2戦×2000組）。どちらも4000戦
 const HUMAN=path.join(ROOT,"human-logs"); // 人の詳しい対戦ログ（アプリの記録タブ → 詳しい対戦ログ → JSON保存）を置く場所 // 本測定の固定条件。変えたときは必ず CPULOG.md の条件欄に書く
 const [mode,...rest]=process.argv.slice(2);
 const opt={full:false,deck:null,log:null,note:"",same:null};const pos=[];
@@ -43,9 +43,9 @@ function agreeBoth(flag){const b=agree("none");if(!b)return null;const a=agree(f
 // 回帰チェック。opt.same なら golden で整理前と全ログ一致も見る
 function check(){
   const t=spawnSync("node",["tools/test.js","20"],{cwd:ROOT,stdio:"inherit"});
-  const {j,tail}=bench("none",100,{full:true});
+  const {j,tail}=bench("none",50,{full:true});
   const ok=j.splitPairs===j.pairs&&!j.errors&&!tail;
-  console.log(`同じCPU同士 ${j.games}戦: 1勝1敗の組 ${j.splitPairs}/${j.pairs}、エラー ${j.errors}、勝率 ${j.winA}%`);
+  console.log(`同じCPU同士 ${j.games}戦: 2勝2敗の組 ${j.splitPairs}/${j.pairs}、エラー ${j.errors}、勝率 ${j.winA}%`);
   let same=true;
   if(opt.same){const os=require("os"),wt=fs.mkdtempSync(path.join(os.tmpdir(),"golden-")),ref=path.join(wt,"..",path.basename(wt)+".json");
     try{spawnSync("git",["worktree","add","--detach",wt,opt.same],{cwd:ROOT,stdio:"ignore"});
@@ -54,14 +54,14 @@ function check(){
       else{const b=spawnSync("node",["tools/golden.js","60","check",ref],{cwd:ROOT,encoding:"utf8"});console.log(`整理前（${opt.same}）との全ログ比較: `+b.stdout.trim());same=b.status===0}}
     finally{spawnSync("git",["worktree","remove","--force",wt],{cwd:ROOT,stdio:"ignore"});try{fs.unlinkSync(ref)}catch(e){}}}
   const all=t.status===0&&ok&&same;
-  console.log(all?"回帰チェック: OK":"回帰チェック: NG（テストの失敗／同じCPU同士で1勝1敗でない組＝乱数のずれ／整理前と動きが違う、のどれか）");
+  console.log(all?"回帰チェック: OK":"回帰チェック: NG（テストの失敗／同じCPU同士で2勝2敗でない組＝乱数のずれ／整理前と動きが違う、のどれか）");
   return all}
 const pct=j=>`${j.winA}%（${j.ci95[0]}〜${j.ci95[1]}）`;
 function usage(){console.error("使い方: node tools/cycle.js pre|run +機能 [--deck 名前] / check （詳しくはこのファイルの先頭）");process.exit(1)}
 
 if(mode==="pre"){
   if(!pos[0])usage();
-  const {j}=bench(pos[0],150,{full:true});
+  const {j}=bench(pos[0],75,{full:true});
   console.log(`事前測定 ${pos[0]}${opt.deck?" ("+opt.deck+")":""}: ${j.games}戦 暫定勝率 ${pct(j)}（幅は広い。勝率では判定しない）`);
   console.log("1戦あたりの回数 A=新CPU B=既定CPU（差が0.05以上の項目。plan_x は探索がその案を選んだ手番の数、pick_diff は札を選ぶ場面で新旧の点数なら選ぶ札が違った回数）:");
   const rows=Object.entries(j.perGame).filter(([k,v])=>Math.abs(v.A-v.B)>=0.05||k.startsWith("plan_"+pos[0].replace(/^[+-]/,""))||k==="pick_diff");

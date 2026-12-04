@@ -9,9 +9,9 @@
 // 切り替えられるのは AI_SWITCH のスイッチだけ（守り・勝ち切りの発動条件。探索に構えを入れる段階で見直す）。
 //   既定はすべてオン。席ごとに切るときは cfg.aiOff[席] に名前を入れる（tools/bench.js の -名前）。新しい実験は AI_OFF0 に入れて既定オフで足す（bench の +名前）
 // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
-const CPU_VER="2026-12-04";
-const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk","cut4","abAfter","asstSol","roll10","ucb","ucb2","deckHei","deckKei","deckMat"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
-const AI_OFF0=["holdMis","heiW"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
+const CPU_VER="2026-12-04b"; // 12/04b: ownShuf を既定オン（T2、正しさの修正）
+const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk","cut4","abAfter","asstSol","roll10","ucb","ucb2","deckHei","deckKei","deckMat","ownShuf"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+const AI_OFF0=["holdMis","heiW","crn","roll6"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
 // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
 //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
 // ci2・ciAtk・deck（既定オン 11/25、青単探偵団の専用CPU）: ci2 は段階⑥（除去カットインを切る）。ciAtk は除去カットインで取れる相手にキャラへのアクションを仕掛ける。
@@ -195,7 +195,7 @@ function bestHand(p,viaHint){
     if(c.t==="キャラ"&&/【登場時】[^\n]*(リムーブ|スタン)/.test(c.f||"")&&FX.has(x,"enter"))v+=25;
     if(c.t==="キャラ"&&p.field.length>=fieldMax(p))v-=30;
     return v+deckHook(p,"play",x)};
-  return cs.sort((a,b)=>score(b)-score(a))[0]||null}
+  const sc=new Map(cs.map(x=>[x,score(x)]));return cs.sort((a,b)=>sc.get(b)-sc.get(a))[0]||null}
 // SeEd:「烏丸蓮耶の影」「小さくなった名探偵」のようにFILEの枚数で出せるレベルが決まるイベントは、先にアシストしてから使う
 const fileEv=x=>!!x&&C(x).t==="イベント"&&/手札から自分のFILEエリアの枚数以下のレベル/.test(C(x).f||"");
 const fileRef=x=>!!x&&/FILE/.test(C(x).f||"");
@@ -422,7 +422,9 @@ async function partnerPhase({p,step}){
 // ---- 対象選びの点数（2026-11-14 回答フォーム30問 → simulator/cpu-judgment-survey-2026-11-14.md） ----
 // how: "rm"=リムーブ / "bt"=デッキの下 / "st"=スタン。場にいる間に効く強いカード・アクティブなミスリードを最優先で消す。登場時のみは使用済みで優先度が下がる
 // スタンは宣言スリープ持ち・登場時のみ向き、デッキの下はカットイン／ヒラメキ／リムーブエリアから回収できるカードを避ける
-function tgtInfo(x){const c=C(x),f=c.f||"",L=f.split("\n");
+const TGT_INFO=new Map(); // 効果文だけで決まるので、同じ効果文は1回だけ調べる（速さのため）
+function tgtInfo(x){const f=C(x).f||"";let r=TGT_INFO.get(f);if(!r){r=tgtInfo0(f);TGT_INFO.set(f,r)}return r}
+function tgtInfo0(f){const L=f.split("\n");
   const decl=L.filter(l=>/【宣言】/.test(l)),pers=L.filter(l=>/【(自分|相手)ターン中】/.test(l)&&!/【現場リムーブ時】/.test(l)),enter=L.some(l=>/【登場時】/.test(l));
   return {pers:pers.length>0,decl:decl.length>0,declSleep:decl.some(l=>/【スリープ】/.test(l)),enterOnly:enter&&!pers.length&&!decl.length,
     helper:[...decl,...pers].some(l=>/(他の|自分の)[^。]{0,14}キャラ/.test(l)),recur:/【カットイン】|【ヒラメキ】|リムーブエリア/.test(f)}}
