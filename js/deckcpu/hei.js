@@ -68,21 +68,7 @@ async function actorRL(t){
     if(canCase){await declareAction(p,x,"case");left--;await step()}
   }
 }
-// 突撃で出たばかりのキャラ（白緑版、スイッチ deckHeiRush）: 共通の rushPhase は探索の案（plan.act）が無いと動かさない。白緑は突撃で出して動くのが軸なので、
-//   案が「動かさない（stay）」でも守りでもなければ、倒せるスリープ中の相手（価値が低くても）を先に取り、いなければ事件にアクションする
-async function rush(t){
-  const {p,o,plan,step,hold,def,fin}=t;
-  if(plan.act==="stay"||def.resist||fin.on)return rushPhase(t);
-  const W=wOf(p),val=y=>lpOf(y)*W.wl+(strongChar(y)?5:0)+(C(y).lv||0);
-  const rs=p.field.filter(x=>x.fresh&&x.st==="a"&&x!==p.partner&&(canAct(x,p,"chara")||canAct(x,p,"case"))).sort((a,b)=>apOf(b)-apOf(a));
-  if(rs.length&&G.sim)G.sim.rushSeen=true;
-  for(const x of rs){
-    if(G.over||!p.field.includes(x)||x.st!=="a")continue;
-    const tg=o.field.filter(y=>y.st!=="a"&&!FX.noTarget(p,y)&&canAct(x,p,"chara",y)&&apOf(x)>=apOf(y)).sort((a,b)=>val(b)-val(a))[0];
-    if(tg){await declareAction(p,x,tg);await step();continue}
-    if(o.ev.length>0&&canAct(x,p,"case")){await declareAction(p,x,"case");await step()}}
-}
 window.DECK_CPU=window.DECK_CPU||{};
 DECK_CPU.hei={detect:p=>cnt(p,"B10098")>=3&&cnt(p,"B02018")>=3&&cnt(p,"B06067")>=3,play:()=>0,abCan,
-  phases:{rushPhase:{on:p=>ai2(p,"deckHeiRush"),run:rush},attackPhase:{on:p=>ai2(p,"deckHei"),run:attack},actorPhase:{on:()=>!!window.HEI_RL,run:actorRL}}};
+  phases:{attackPhase:{on:p=>ai2(p,"deckHei"),run:attack},actorPhase:{on:()=>!!window.HEI_RL,run:actorRL}}};
 })();
