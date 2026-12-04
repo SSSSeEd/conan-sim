@@ -1,4 +1,4 @@
-// 強化学習（評価の学習）用の自己対戦データを集める（12/04、スイッチ rlEval の実験）。
+// 強化学習（評価の学習）用の自己対戦データを集める（12/04、スイッチ rlEval の実験。rlEval は不採用で削除済み。--flag +rlEval・--rlw を使うときは notes/rleval-experiment-2026-12-04.patch（共有フォルダ）を当てる）。
 // 使い方: node tools/rl_collect.js 出力.jsonl [戦数=2000] [--seed 101] [--flag +rlEval] [--rlw 重み.json] [--jobs 4]
 //   両方の席を同じCPU（--flag で bench と同じ書き方。既定は今の既定CPU）にして環境16デッキで自己対戦し、
 //   探索が点数を付けるのと同じ時点（手番を終える直前＝相手の手番の終わり）の盤面の項目（js/search.js の evalFeat）を、次に動く側から見て記録する。

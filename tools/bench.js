@@ -41,7 +41,7 @@ function deckPool(w,kind){
 const ACT_RE=[["assist",/^. はアシスト/],["hint",/^. はネクストヒント/],["reason",/^. の .+ が推理（LP/],["caseAct",/^. の .+がアクション → 事件$/],["charaAct",/^. の .+がアクション → (?!事件$)/],["play",/^. は .+を登場させた|^. はイベント/],["disguise",/^. は .+ を .+ に変装/],["cutin",/^. はカットイン /]];
 async function worker({flag,from,to,decks,seed,search,deck}){
   const H=require("./headless");
-  const w=H.load({seed,init:{AI_OFF:[],...Object.fromEntries(["ROLL_K"].filter(k=>process.env[k]!=null).map(k=>[k,+process.env[k]])),...(process.env.HEI_W?{HEI_W:JSON.parse(process.env.HEI_W)}:{}),...(process.env.RL_W?{RL_W:JSON.parse(require("fs").readFileSync(process.env.RL_W,"utf8"))}:{})}}); // RL_W: 学習した評価の重みのファイル（+rlEval の席で使う。tools/rl_fit.js） // HEI_W: 白緑専用CPUの重み（+heiW の席だけ。tools/hei_tune.js） // ROLL_K=5 などで探索の試行回数（multi）を変えて測れる
+  const w=H.load({seed,init:{AI_OFF:[],...Object.fromEntries(["ROLL_K"].filter(k=>process.env[k]!=null).map(k=>[k,+process.env[k]])),...(process.env.HEI_W?{HEI_W:JSON.parse(process.env.HEI_W)}:{})}}); // HEI_W: 白緑専用CPUの重み（+heiW の席だけ。tools/hei_tune.js） // ROLL_K=5 などで探索の試行回数（multi）を変えて測れる
   const OPP_ON=(process.env.BENCH_OPP||"").split(",").filter(Boolean); // --deck のとき相手席だけ入れる既定オフの機能（例 BENCH_OPP=holdMis。人らしい相手を作る実験用）
   const AI_OFF0=w.ev("AI_OFF0"),offA=offFor(flag,AI_OFF0),pool=deckPool(w,decks);
   const me=deck?[...w.ev("PRESETS"),...w.ENV_DECKS.decks].find(d=>d.name===deck):null;if(deck&&!me)throw new Error("デッキが見つからない: "+deck);

@@ -11,9 +11,8 @@ const EVAL_W0={ev:60,sol:40,win:300,hand:12,file:6,lv:8,ap:4,lp:25,act:15};
 // 席ごとに重みを上書きできる: cfg.aiOff[席] に "w:名前=値" を入れる（bench の -w:hand=16 のように渡す。tools/hill.js が使う）
 function evalW(me){const off=G.cfg.aiOff&&G.cfg.aiOff[me];if(!off||!off.some(x=>x.startsWith("w:")))return EVAL_W0;
   const w={...EVAL_W0};for(const x of off){const m=/^w:(\w+)=(-?[\d.]+)$/.exec(x);if(m&&m[1] in w)w[m[1]]=+m[2]}return w}
-// rlEval（既定オフ 12/04、強化学習の実験）: 盤面の点数を、自己対戦の勝敗から学習した式（ロジスティック回帰）で出す。
-//   evalFeat が盤面の項目（自分17・相手17）を並べ、RL_W（学習した重み。tools/rl_fit.js が作る）との積和＝勝ちの見込み（対数オッズ）。
-//   点数は RL_W.scale 倍して今の点数と同じくらいの大きさにそろえる（突撃の加点400などと比べるため）。window.RL_W があればそちらを使う（学習中の測定用）
+// 盤面の特徴（強化学習の実験 12/04・逆強化学習の下準備T6）: 自分17・相手17の項目を並べる。今の点数（evalState）には使っていない。
+//   自己対戦データ集めは tools/rl_collect.js、学習は tools/rl_fit.js。12/04 の rlEval（学習した重みで点数を出す）は悪化で不採用（cpulog/2026-12.md、notes/rleval-experiment-2026-12-04.patch）
 const RL_KEYS=["ev","evLeft","solved","ready","near","hand","file","deckLow","field","lv","ap","lp","act","rush","bullet","misread","partner"];
 function evalFeat(me){
   const f=q=>{let lv=0,ap=0,lp=0,act=0,rush=0,bul=0,mis=0;
@@ -25,12 +24,6 @@ function evalFeat(me){
 // 名前つきの特徴（逆強化学習の下準備、指示書T6）: {"自分.ev":2,…,"相手.partner":1}。並びは evalFeat と同じ（自分17・相手17）。重みとの内積は evalRL / evalRLAdd
 const RL_NAMES=[...RL_KEYS.map(k=>"自分."+k),...RL_KEYS.map(k=>"相手."+k)];
 function evalFeatsNamed(me){const x=evalFeat(me);return Object.fromEntries(RL_NAMES.map((k,i)=>[k,x[i]]))}
-const RL_W0=null; // 学習が採用されたら、ここに tools/rl_fit.js の出力（{b,w:[34],scale}）を入れる
-//   W.mode==="prob" なら対数オッズではなく勝率（0.5を引いて W.pscale 倍）で返す。配り直しの平均を「勝率の平均」にする（ほぼ勝ちの盤面が平均を引っ張りすぎない）
-function evalRL(me){const W=window.RL_W||RL_W0;if(!W)return null;const x=evalFeat(me);let z=W.b;for(let i=0;i<x.length;i++)z+=W.w[i]*x[i];
-  return W.mode==="prob"?(1/(1+Math.exp(-z))-0.5)*W.pscale:z*W.scale}
-// W.mode==="base"（残差の学習）: 今の手調整の点数に、学習した「足りない分」（b は使わない）を点数の単位で足す
-function evalRLAdd(me){const W=window.RL_W||RL_W0;if(!W||W.mode!=="base")return 0;const x=evalFeat(me);let z=0;for(let i=0;i<x.length;i++)z+=W.w[i]*x[i];return z*W.scale}
 // 盤面の点数（me から見て）。勝ち負けが最優先、次に証拠、現場、手札、FILE
 function evalState(me){
   const p=G.P[me],o=G.P[1-me];
@@ -38,7 +31,6 @@ function evalState(me){
   //   負けの点数に盤面の点数の1/10を足し、負けるなら負けるなりに、証拠を取り返す・場を残す案を選ぶ（勝ち負けの差 2e5 に比べて小さい）
   if(G.over&&(G.winner===me||!ai2(p,"lose2")))return G.winner===me?1e5:-1e5;
   const lost=G.over;
-  const rl=!lost&&ai2(p,"rlEval");if(rl&&(window.RL_W||RL_W0||{}).mode!=="base"){const r=evalRL(me);if(r!=null)return r}
   // キーワードの価値: 突撃・迅速は出したばかりでも動ける、ブレットはガードされない、ミスリードは相手の推理を減らす
   const noAct=!!(G.cfg.noAct&&G.cfg.noAct[me]); // 比較実験用（tools/vs.js の search-noact）: 突撃などの価値とアクションの出し方を使わない旧探索
   const W=evalW(me);
@@ -46,7 +38,6 @@ function evalState(me){
     if(noAct)continue;const k=staticKw(x,q);v+=(k.rush?14:0)+(k.rushC||k.rushE?8:0)+(k.swift?14:0)+(k.bullet?10:0)+k.misread*6}return v};
   const ev=q=>q.ev.length*W.ev+(q.solved?W.sol:0)+(q.solved&&q.ev.length>=q.level?W.win:0);
   let v=ev(p)-ev(o)+side(p)-side(o)+(p.hand.length-o.hand.length)*W.hand+(Math.min(p.file.length,9)-Math.min(o.file.length,9))*W.file;
-  if(rl)v+=evalRLAdd(me);
   return lost?-1e5+Math.max(-5000,Math.min(5000,v))/10:v;
 }
 // 試す組み合わせ: 今のCPUのまま / 出せるカードそれぞれ / 何も出さない × ネクストヒントあり・なし
