@@ -5,6 +5,11 @@ const snapOf=(w,r,i)=>{const e=r.ev.filter(x=>x.k==="snap")[i];return e};
 const withG=(w,e,f)=>{const real=w.__G();try{w.__setG({...w.unpackRefs(structuredClone(e.g)),over:false,ui:{mode:null},undo:[],busy:0,rec:null,dlog:null});return f(w.__G())}finally{w.__setG(real)}};
 const none={used:[],assist:0,hint:0,reason:0,actChara:0,actCase:0,ability:0,solve:0,actors:[],caseBy:[]};
 module.exports=[
+  ["パートナーの推理は「パートナーの○○が推理」と書き分け、振り返りでは同じく推理として数える",async w=>{
+    const f=w.rvFeats(["A の パートナーの怪盗キッド が推理（LP1）"],"A");assert.strictEqual(f.reason,1);assert.strictEqual(JSON.stringify(f.actors),JSON.stringify(["怪盗キッド"]));
+    const w2=require("../tools/headless").load({seed:3});const lines=[];const l0=w2.log;w2.log=(m,c)=>{lines.push(m);return l0(m,c)};
+    const ds=w2.ev("PRESETS").map(d=>w2.parseDeckText(d.text));await require("../tools/headless").play(w2,{decks:[ds[0],ds[1]],search:[false,false]});
+    assert.ok(lines.some(m=>/^.+ の パートナーの.+ が推理（LP\d+）$/.test(m)),"パートナーの推理の行がある")}],
   ["行為の読み取り: 登場・アシスト・推理・アクション先を数える",async w=>{
     const N="A";const L=["A は 中森青子（Lv2）を登場させた","A はアシスト","A の 中森青子 が推理（LP2）","A の 鈴木園子（AP3000）がアクション → 事件","A の 毛利蘭（AP2000）がアクション → 怪盗キッド","A はターン終了"];
     const f=w.rvFeats(L,N);assert.strictEqual(JSON.stringify(f.used),JSON.stringify(["中森青子"]));assert.strictEqual(f.assist,1);assert.strictEqual(f.reason,1);assert.strictEqual(f.actCase,1);assert.strictEqual(f.actChara,1);assert.strictEqual([...f.actors].sort().join(),["中森青子","毛利蘭","鈴木園子"].sort().join())}],

@@ -65,7 +65,10 @@ function buildActs(box,x,p,z){
     if(z==="hand"){const r=playableReason(p,x,false);btn2(box,r?`使用不可: ${r}`:"使用する",()=>useFromHand(p,x),{primary:!r,disabled:!!r});
       for(const a of FX.abilities(p,x))btn2(box,`能力: ${a.label}`,()=>FX.useAbility(p,x,a),{disabled:!a.ok})}
     if(z==="field"||z==="partner"){
-      btn2(box,"推理",()=>reason(p,x),{disabled:!canAct(x,p,"reason")});
+      btn2(box,"推理",async()=>{
+        // 解決編でパートナーが推理すると、パートナーがスリープして、このターンは事件解決を宣言できなくなる（SeEd 12/04 証拠7つ目をパートナーで推理して勝てなかった）
+        if(z==="partner"&&p.solved&&!FX.noSolve(p)&&!await ask("パートナーで推理しますか？","解決編です。パートナーが推理するとスリープするので、このターンは事件解決を宣言できなくなります。\n証拠をそろえるなら、現場のキャラで推理してから、パートナーで事件解決を宣言してください。",[{label:"推理する",value:1},{label:"やめる",value:0,primary:true}]))return;
+        reason(p,x)},{disabled:!canAct(x,p,"reason")});
       if(z==="field"){
         btn2(box,"アクション［キャラ］",()=>{G.ui.mode={kind:"target",atk:x};document.getElementById("detail").classList.remove("open");toast("相手のスリープ/スタン状態のキャラをタップ");},{noUndo:true,disabled:!canAct(x,p,"chara")||!opp(p).field.some(y=>y.st!=="a"||hitsActive(x,p))});
         btn2(box,"アクション［事件］",()=>declareAction(p,x,"case"),{disabled:!canAct(x,p,"case")||opp(p).ev.length===0});
