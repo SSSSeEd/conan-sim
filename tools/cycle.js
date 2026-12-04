@@ -5,7 +5,7 @@
 //                                                --same: 動きを変えない整理のとき。基準（既定 origin/main）のコードと今のコードで、同じ乱数の60戦の全ログが一致するか（tools/golden.js）
 //   node tools/cycle.js queue                    CPUQUEUE.txt の未実行の行を、check のあと上から順に run --log で回す（夜の定期実行用）
 //   node tools/cycle.js run   +x [--deck 名前] [--log "仮説" "変更"] [--note "メモ"]
-//                                                本測定: seed 1・環境16デッキ・2000組（4000戦）。--log を付けると CPULOG.md に1行足す。1戦0.4秒前後で20〜40分
+//                                                本測定: seed 1・環境16デッキ・2000組（4000戦）。--log を付けると cpulog/YYYY-MM.md（その月）に1行足す。1戦0.4秒前後で20〜40分
 //                                                human-logs/ に人の詳しい対戦ログ（JSON）があれば、人間との一致度（既定CPU→新CPU）も測って行に入れる
 //   node tools/cycle.js agree +x                 人間との一致度だけ測る（human-logs/*.json、tools/agree.js）
 //   node tools/cycle.js review -a,-b,-c [--log "ふりかえり" "直近の採用"]
@@ -93,5 +93,7 @@ if(mode==="pre"){
   const cond=`seed${j.seed}・${opt.deck?opt.deck+"×環境":"環境16"}・${j.pairs}組${j.stopped?"（打ち切り: "+j.stopped.replace(/（.*/,"")+"）":""}`;
   console.log(`${rv?"ふりかえり":"本測定"} ${flag}: ${j.games}戦 勝率 ${pct(j)} → ${j.verdict}`);console.log("保存: "+path.relative(ROOT,file));
   if(opt.log){const [hyp,chg]=opt.log;const row=`| ${date} | ${hyp} | ${chg} | ${flag} | ${pct(j)} ${j.games}戦 | ${g?g.text:rv?"—":"未計測"} | ${cond} | ${j.verdict}（採否は人が決める。${opt.note||"未記入"}） |\n`;
-    fs.appendFileSync(path.join(ROOT,"CPULOG.md"),row);console.log("CPULOG.md に1行足しました:\n"+row)}
+    const d=new Date(Date.now()+9*3600e3),f=path.join(ROOT,"cpulog",`${d.toISOString().slice(0,7)}.md`); // 月ごとのファイル（日本時間）。行は消さない
+    if(!fs.existsSync(f)){fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,`# CPU開発の周回記録（${d.toISOString().slice(0,7)}）\n\n列の意味は CPULOG.md の「周回表」。行は消さない。\n\n| 日付 | 仮説 | 変更 | 機能 | 結果 | 人間一致（既定→新） | 条件 | 採否 |\n|---|---|---|---|---|---|---|---|\n`)}
+    fs.appendFileSync(f,row);console.log(`${path.relative(ROOT,f)} に1行足しました:\n`+row)}
 }else usage();

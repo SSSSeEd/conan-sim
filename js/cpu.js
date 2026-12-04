@@ -11,7 +11,7 @@
 // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
 const CPU_VER="2026-12-03";
 const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk","cut4","abAfter","asstSol","roll10","ucb","ucb2","deckHei"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
-const AI_OFF0=["holdMis","deckKei","deckMat","heiW"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
+const AI_OFF0=["holdMis","deckKei","deckMat","heiW","deckHeiRush"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
 // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
 //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
 // ci2・ciAtk・deck（既定オン 11/25、青単探偵団の専用CPU）: ci2 は段階⑥（除去カットインを切る）。ciAtk は除去カットインで取れる相手にキャラへのアクションを仕掛ける。
@@ -179,6 +179,8 @@ function deckCpu(p){if(!window.DECK_CPU||!ai2(p,"deck"))return null;
   return p.deckCpu?DECK_CPU[p.deckCpu]:null} // 関数は探索の盤面コピーに入れられないので、席には名前だけ持つ
 function deckHook(p,name,...a){const d=deckCpu(p);return d&&d[name]?d[name](p,...a)||0:0}
 // deckPhaseFn: デッキ別CPUが手番の段階（rushPhase・attackPhase・actorPhase）を丸ごと上書き（オーバーロード）するとき、その関数を返す。無ければ共通の段階のまま（SeEd 12/3「専用にしたら？オーバーロードする感じで」）
+// deckAbCan: デッキ別CPUが宣言能力を使うかの判断（aiCan）を上書きするとき（DECK_CPU[k].abCan(p,x,ab,既定)→true/false）。無ければ既定のまま
+function deckAbCan(p,x,ab,def){const d=deckCpu(p);return d&&d.abCan?!!d.abCan(p,x,ab,def):def}
 const deckPhaseFn=(p,name,f)=>{const d=deckCpu(p),g=d&&d.phases&&d.phases[name];return g&&g.on(p)?g.run:f};
 // 局面の区切り（デッキ別CPUと対戦データの集計で共通）: 序盤=FILE4以下 / 終盤=解決編で証拠があと3以内 / それ以外は中盤
 const deckPhase=p=>p.solved&&p.ev.length>=p.level-3?"late":p.file.length<=4&&!p.solved?"early":"mid";
@@ -289,7 +291,7 @@ async function abilityPhase({p,plan,step}){
     for(const x of [...p.field,p.caseC,...p.hand,...areaCards(p)]){
       for(const ab of FX.abilities(p,x)){
         if(!ab.ok||ab.noAi)continue;
-        const def=plan.ab==="none"?false:(plan.ab==="force"||!ab.aiCan||!!ab.aiCan(p,x));
+        const def=plan.ab==="none"?false:plan.ab==="force"?true:deckAbCan(p,x,ab,!ab.aiCan||!!ab.aiCan(p,x));
         if(!(G.sim&&G.sim.explore?explore(p,"能力",[false,true],+def,o=>`${o?"使う":"使わない"}: ${C(x).nm}(${x.n}) ${ab.label}`):def))continue;
         G.ui.act={a:x,t:null};await FX.useAbility(p,x,ab);await step();used=true;break}
       if(used||G.over)break}
