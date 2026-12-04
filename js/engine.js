@@ -254,7 +254,7 @@ async function beginTurn(){
   if(G.rec&&G.rec.verify&&!G.sim)try{localStorage.setItem(VF_CUR,JSON.stringify({...G.rec,turns:G.turnNo}))}catch(e){}
   log(`オートフェイズ: 1枚ドロー、FILEに${firstTurn?1:2}枚（FILE ${p.file.length}枚）`,"n");
   G.phase="main";recTurnStart(p);dlTurnStart();render();
-  const go=()=>FX.mainStart(p).then(()=>{dlSnap(p);if(p.cpu)return cpuTurn(p)}); // dlSnap: 人の手番なら盤面を丸ごと詳しいログへ（tools/agree.js 用） // 自分のメインフェイズ開始時の効果（沖矢昴 B05072・勝又力 B05075）
+  const go=()=>FX.mainStart(p).then(()=>{dlSnap(p);dlHpStart(p);if(p.cpu)return cpuTurn(p)}); // dlSnap: 人の手番なら盤面を丸ごと詳しいログへ（tools/agree.js 用） // 自分のメインフェイズ開始時の効果（沖矢昴 B05072・勝又力 B05075）
   // メインフェイズ開始時: 相手が効果でパートナーエリアに移したキャラを、持ち主が登場させるか決める
   const q=opp(p);
   const t=q.pa.some(x=>x.paRet===G.turnNo)?FX.paReturn(q).then(()=>go()):go();
@@ -262,7 +262,7 @@ async function beginTurn(){
 }
 async function endTurn(){
   if(G.over||G.ending)return;
-  const p=cur();recAct(p,"end",null);dlTurnEnd();G.ending=true;
+  const p=cur();recAct(p,"end",null);dlHumanPlan(p);dlTurnEnd();G.ending=true;
   await FX.endTurn(p);await runQueue();G.ending=false;
   if(G.over)return;
   const ends=[...p.field,...opp(p).field].filter(x=>/ターン終了時/.test(C(x).f||"")&&!FX.automated(x));
