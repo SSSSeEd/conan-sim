@@ -14,7 +14,7 @@
 const os=require("os"),path=require("path"),{fork}=require("child_process");
 
 function parseArgs(argv){
-  const o={stop:"sprt",p1:0.525,h0:false,flag:argv[0],pairs:process.env.BENCH_PAIR2?2000:1000,decks:"env",seed:1,jobs:os.cpus().length,search:true,early:true,deck:null};
+  const o={stop:"sprt",p1:0.52,h0:false,flag:argv[0],pairs:process.env.BENCH_PAIR2?2000:1000,decks:"env",seed:1,jobs:os.cpus().length,search:true,early:true,deck:null};
   for(let i=1;i<argv.length;i++){const a=argv[i];
     if(a==="--decks")o.decks=argv[++i];else if(a==="--deck")o.deck=argv[++i];else if(a==="--seed")o.seed=+argv[++i];else if(a==="--jobs")o.jobs=+argv[++i];
     else if(a==="--nosearch")o.search=false;else if(a==="--full")o.early=false;

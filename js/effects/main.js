@@ -101,7 +101,8 @@ DEF["0253"]={ // 毛利蘭 B04012
   enter:async p=>{await lookTop(p,1,ranRelated,{max:1,title:"手札に加える［妃英理］［工藤新一］［毛利探偵事務所］"})}};
 DEF["0476"]={ // ジン B04094
   onOppRemoved:async(q,self,info)=>{if(info.by!==q||!info.effect||!partnerIs(q,"黒")||turnCount(self,"gin4"))return;useTurn(self,"gin4");giveKw(self,"突撃")}};
-const kidLook2=async p=>{const xs=p.deck.splice(0,2);if(!xs.length)return;log(`　${p.name} はデッキの上から${xs.length}枚を見た`,"n");
+const kidLook2=async p=>{const xs=p.deck.splice(0,2);if(!xs.length)return;for(const y of xs)y.dz=0; // 見たので順番を知っている（探索の ownShuf が混ぜ直さない）
+  log(`　${p.name} はデッキの上から${xs.length}枚を見た`,"n");
   const down=await pickCards(p,"デッキの下に移すカード（残りはデッキの上）","",xs,{max:2,ai:c=>c.filter(y=>aiCardValue(p,y)<3)});
   let up=xs.filter(y=>!down.includes(y));if(!p.cpu&&up.length>1&&typeof orderCards==="function")up=await orderCards(`${p.name}: デッキの上に戻す順番（①が一番上）`,up);
   p.deck.unshift(...up);p.deck.push(...down);log(`　上に${up.length}枚、下に${down.length}枚移した`,"n")};
