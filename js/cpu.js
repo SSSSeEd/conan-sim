@@ -9,9 +9,9 @@
 // 切り替えられるのは AI_SWITCH のスイッチだけ（守り・勝ち切りの発動条件。探索に構えを入れる段階で見直す）。
 //   既定はすべてオン。席ごとに切るときは cfg.aiOff[席] に名前を入れる（tools/bench.js の -名前）。新しい実験は AI_OFF0 に入れて既定オフで足す（bench の +名前）
 // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
-const CPU_VER="2026-12-03";
-const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk","cut4","abAfter","asstSol","roll10","ucb","ucb2","deckHei"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
-const AI_OFF0=["holdMis","deckKei","deckMat","heiW"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
+const CPU_VER="2026-12-04";
+const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk","cut4","abAfter","asstSol","roll10","ucb","ucb2","deckHei","deckKei","deckMat"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
+const AI_OFF0=["holdMis","heiW"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
 // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
 //   lose2=試しの全部で負けるときも盤面の点数で案を比べる（全環境デッキ 50.0%、49.8〜50.2）。どちらも勝率は同じで、不自然な動きを消すので既定オン
 // ci2・ciAtk・deck（既定オン 11/25、青単探偵団の専用CPU）: ci2 は段階⑥（除去カットインを切る）。ciAtk は除去カットインで取れる相手にキャラへのアクションを仕掛ける。
@@ -33,6 +33,7 @@ const AI_OFF0=["holdMis","deckKei","deckMat","heiW"]; // holdMis は採用候補
 // val2（既定オン 11/25）: 捨て札・拾う札で、同名が手札にあれば −1（SeEd「被りを捨て名前違いを残す」）。4000戦 50.7%（49.9〜51.5、差なし）。−3 では 48.9% に悪化したので決め手にとどめた
 // ci2（既定オン 11/25）: 元太・光彦（B11008/B11009）の除去カットインを負けるコンタクトで切る。4000戦 50.3%（50.1〜50.5）。差が出たのは19組だけ（このカードを積む青単探偵団で52%）
 // disg（既定オン 11/25）: 負けるコンタクトを変装で返す。bench（1602戦で打ち切り）52.2%（51.1〜53.3）。変装は1戦平均0.18回（変装札のあるデッキは16中8）、そのぶんカットインが1.06→0.97回に減った
+// deckKei・deckMat（既定オン 12/04）: cpulog 12/01 で「勝率は同じだが上手い人の動きなので採用。既定オン」と決めたのに AI_OFF0 に残っていたのを直した（SeEd 了承 12/04）
 // order（既定オン 11/24）: アクションを手札より先にする順も探索で試す。4000戦 50.8%（49.5〜52.1、差なし）。SeEdの要望で採用
 const ai2=(p,f)=>!((window.AI_OFF||AI_OFF0).includes(f))&&!(G&&G.cfg.aiOff&&(G.cfg.aiOff[p.idx]||[]).includes(f));
 const strongChar=x=>{const c=C(x);return c&&c.t==="キャラ"&&(c.lv||0)>=6&&!!(c.f||"").trim()};
