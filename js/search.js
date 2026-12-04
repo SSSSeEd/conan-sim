@@ -11,6 +11,19 @@ const EVAL_W0={ev:60,sol:40,win:300,hand:12,file:6,lv:8,ap:4,lp:25,act:15};
 // 席ごとに重みを上書きできる: cfg.aiOff[席] に "w:名前=値" を入れる（bench の -w:hand=16 のように渡す。tools/hill.js が使う）
 function evalW(me){const off=G.cfg.aiOff&&G.cfg.aiOff[me];if(!off||!off.some(x=>x.startsWith("w:")))return EVAL_W0;
   const w={...EVAL_W0};for(const x of off){const m=/^w:(\w+)=(-?[\d.]+)$/.exec(x);if(m&&m[1] in w)w[m[1]]=+m[2]}return w}
+// 盤面の特徴（強化学習の実験 12/04・逆強化学習の下準備T6）: 自分17・相手17の項目を並べる。今の点数（evalState）には使っていない。
+//   自己対戦データ集めは tools/rl_collect.js、学習は tools/rl_fit.js。12/04 の rlEval（学習した重みで点数を出す）は悪化で不採用（cpulog/2026-12.md、notes/rleval-experiment-2026-12-04.patch）
+const RL_KEYS=["ev","evLeft","solved","ready","near","hand","file","deckLow","field","lv","ap","lp","act","rush","bullet","misread","partner"];
+function evalFeat(me){
+  const f=q=>{let lv=0,ap=0,lp=0,act=0,rush=0,bul=0,mis=0;
+    for(const x of q.field){lv+=C(x).lv||0;ap+=apOf(x)/1000;lp+=lpOf(x);if(x.st==="a")act++;const k=staticKw(x,q);if(k.rush||k.swift||k.rushC||k.rushE)rush++;if(k.bullet)bul++;mis+=k.misread||0}
+    const left=Math.max(0,q.level-q.ev.length);
+    return [q.ev.length,left,q.solved?1:0,q.solved&&!left?1:0,q.solved&&left===1?1:0,q.hand.length,Math.min(q.file.length,9),Math.max(0,6-q.deck.length),
+      q.field.length,lv,ap,lp,act,rush,bul,mis,q.pLoc==="area"&&q.partner.st==="a"?1:0]};
+  return [...f(G.P[me]),...f(G.P[1-me])]}
+// 名前つきの特徴（逆強化学習の下準備、指示書T6）: {"自分.ev":2,…,"相手.partner":1}。並びは evalFeat と同じ（自分17・相手17）。重みとの内積は tools/rl_fit.js の出力（w）と並びが同じ
+const RL_NAMES=[...RL_KEYS.map(k=>"自分."+k),...RL_KEYS.map(k=>"相手."+k)];
+function evalFeatsNamed(me){const x=evalFeat(me);return Object.fromEntries(RL_NAMES.map((k,i)=>[k,x[i]]))}
 // 盤面の点数（me から見て）。勝ち負けが最優先、次に証拠、現場、手札、FILE
 function evalState(me){
   const p=G.P[me],o=G.P[1-me];
