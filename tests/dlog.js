@@ -123,4 +123,8 @@ module.exports.push(["planOfHuman: 行動の並びから案を直す（アシス
   r=f([c("assist","P"),c("use","A")],ctx);eq([r.inCands,r.out],[false,["アシストしてから出す案が無い"]]);
   r=f([c("use","C")],ctx);eq(r.out,["出した札が候補に無い"]);
   r=f([c("reason","P")],ctx);eq([r.plan.play,r.plan.order,r.inCands],["none","",true]);
-  r=f([c("use","A")],{partner:"P",plans:null});assert.strictEqual(r.inCands,null)}]);
+  r=f([c("use","A")],{partner:"P",plans:null});assert.strictEqual(r.inCands,null);
+  // 手番の途中で出た札の能力は「CPUが使わない能力」に数えない。手番の始めからある札の能力なら数える
+  const c2={partner:"P",plans:ctx.plans.filter(pl=>!pl.abFirst),start:["A"]};
+  r=f([c("use","A"),c("ability:x","H")],c2);eq([r.inCands,r.plan.ab],[true,""]);
+  r=f([c("use","A"),c("ability:x","A")],c2);eq(r.out,["CPUが使わない能力を使った"])}]);

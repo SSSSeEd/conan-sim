@@ -33,7 +33,8 @@ function dlPlanKey(pl){return {play:pl.play||"",assist:pl.assist?1:0,abFirst:pl.
 function dlHpStart(p){
   if(!dlOn()||!dlIsHuman(p)||!G.rec)return;
   let plans=null;try{plans=turnPlans(p).map(dlPlanKey)}catch(e){plans=null}
-  G.hpCtx={t:G.turnNo,who:p.idx,partner:p.partner&&p.partner.n,plans,done:false}}
+  const start=[...p.field,p.caseC,...p.hand,...areaCards(p)].filter(Boolean).map(x=>x.n); // 手番の始めにあった札（途中で出た札の能力は候補外の理由にしない）
+  G.hpCtx={t:G.turnNo,who:p.idx,partner:p.partner&&p.partner.n,plans,start,done:false}}
 // acts: G.rec.acts のうち、その手番のその人の行動（順番どおり）。ctx: {partner, plans}
 function planOfHuman(acts,ctx){
   const first=acts.findIndex(a=>a.kind==="use"),before=k=>first>=0&&acts.slice(0,first).some(k);
@@ -52,7 +53,8 @@ function planOfHuman(acts,ctx){
     if(!P.some(sameP))out.push(h.play==="none"?"何も出さない案が無い":"出した札が候補に無い");
     else if(h.play!=="none"&&!P.some(pl=>sameP(pl)&&pl.assist===h.assist))out.push(h.assist?"アシストしてから出す案が無い":"アシストせずに出す案が無い");
     else if(h.abFirst&&!P.some(pl=>sameP(pl)&&(h.play==="none"||pl.assist===h.assist)&&pl.abFirst))out.push("能力を先に使う案が無い");
-    if(abN&&!P.some(pl=>pl.abFirst||pl.ab))out.push("CPUが使わない能力を使った");
+    const abStart=acts.filter(a=>/^ability:/.test(a.kind)&&(!ctx.start||ctx.start.includes(a.card&&a.card.n))).length;
+    if(abStart&&!P.some(pl=>pl.abFirst||pl.ab))out.push("CPUが使わない能力を使った");
     inCands=!out.length}
   return {plan,inCands,out,nCand:ctx.plans?ctx.plans.length:null,ex}}
 function dlHumanPlan(p){
