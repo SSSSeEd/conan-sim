@@ -100,7 +100,7 @@
 ## 2026-12-04 追記: 対戦と探索を速くする（指示書 T1〜T5、PR #185）
 - 速さ: tools/headless.js の vm の箱を `DONT_CONTEXTIFY` に（普通の箱はグローバルの読み出しが約60倍遅かった）。ほか対象選びの点数の計算を1回に、盤面コピーを `cloneState` に。1戦 3.5秒→約1.2秒、動きは同じ（golden 一致）。内訳は notes/profile-2026-12-04.md。
 - 乱数（T3）: headless では試しの中（G.sim）の Math.random は CPU 側の線（reseed で両方決まる、reseedCpu で CPU 側だけ）。CPU の判断が変わってもゲームの乱数はずれない。
-- bench（T3・T5）: 1組＝先攻固定×席入れ替えの4戦、既定1000組＝4000戦（`BENCH_PAIR2=1` で以前の2戦）。打ち切りは SPRT（`--stop sprt` 既定 p1=0.52、`--stop old`、`--sprt-h0` は SeEd の判断待ち）。結果に pairScores（届いた順の組の点）を残す。再生は tools/sprt_replay.js。
+- bench（T3・T5）: 1組＝先攻固定×席入れ替えの4戦、既定1000組＝4000戦（`BENCH_PAIR2=1` で以前の2戦）。打ち切りは SPRT（`--stop sprt` 既定 p1=0.52、`--stop old`、差なしでも止める（SeEd 12/04、`--no-h0` で止めない））。結果に pairScores（届いた順の組の点）を残す。再生は tools/sprt_replay.js。
 - ownShuf（T2、既定オン、CPU_VER 2026-12-04b）: 試しの中で自分の山札の順番を知らないカード（印 `dz`、shuffle で付き popDeck・detach で消える）だけ混ぜ直す。山札から抜き出して（splice）戻す効果を書くときは、見たカードの dz を 0 にする（main.js の kidLook2 が例）。
 - crn（T4、既定オフ）: 案どうしで k 回目の試しに同じ種の乱数。自己一致率は tools/selfagree.js（40%→65%）。本測定はまだ。
 - CPU_VER は日付。同じ日の2つ目以降は末尾に b, c …（tests/dlog.js）。
