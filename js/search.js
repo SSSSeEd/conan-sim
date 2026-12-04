@@ -73,7 +73,17 @@ function cloneState(v){const seen=new Map();
 function shufOwn(q){const pos=[];for(let i=0;i<q.deck.length;i++)if(q.deck[i].dz)pos.push(i);
   const xs=shuffle(pos.map(i=>q.deck[i]));pos.forEach((i,k)=>{q.deck[i]=xs[k]})}
 // 盤面をコピーして1つの組み合わせを試す。終わったら元の盤面に戻す
-async function rollout(p,plan){
+// crn（T4、既定オフで実験中 12/04、共通乱数法）: 案ごとに別々の仮決め（相手の手札の配り直し・試しの中の乱数）で試すと、案Aがたまたま有利な配り、
+//   案Bが不利な配りで比べられることがある。k 回目の試しは、どの案でも同じ種の乱数を使う（案の差から運が消える）。
+//   種は判断ごとに盤面から決める（crnBase）。UCB で案ごとの回数が違っても、どの案も1回目から順に同じ列の種を使う
+let CRN_BASE=0;
+function crnBase(p){let h=(Math.imul(G.turnNo+1,0x9e3779b1)^(p.idx+1)^(window.CRN_SALT||0))>>>0; // 山札の並び（ゲームの乱数で決まる）を混ぜる
+  for(const q of G.P)for(const x of q.deck.slice(0,8))h=Math.imul(h^x.u,0x85ebca6b)>>>0;return h}
+function crnRnd(k){let s=Math.imul(CRN_BASE^Math.imul(k+1,0x27d4eb2d),0xc2b2ae35)>>>0;return ()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+async function rollout(p,plan,k){
+  const mr=Math.random,crn=k!=null&&ai2(p,"crn");if(crn)Math.random=crnRnd(k);
+  try{return await rollout0(p,plan)}finally{if(crn)Math.random=mr}}
+async function rollout0(p,plan){
   const real=G;
   const g=cloneState({...real,rec:null,dlog:null,undo:[],ui:{mode:null}});
   g.sim={plan,planFor:p.idx,next:null,stage:0};for(const q of g.P)q.cpu=true;
@@ -91,7 +101,7 @@ async function rollout(p,plan){
 async function rolloutN(p,plan){
   if(!ai2(p,"multi"))return rollout(p,plan);
   const K=window.ROLL_K||(ai2(p,"roll10")?10:3); // roll10（既定オン 12/03、SeEd の育成メモ8章の1）: 配り直しを10回に。bench 1602戦 54.4%（52.4〜56.4）で3回に勝ち越し。1戦の計算時間は約1.8倍（headless 0.35→0.64秒、片側だけ10回のとき）
-  let s=0;for(let k=0;k<K;k++)s+=await rollout(p,plan);
+  let s=0;for(let k=0;k<K;k++)s+=await rollout(p,plan,k);
   return s/K}
 // 試しの手番の終わり: 1回目（自分の手番）は相手の手番へ進め、2回目（相手の手番）はそこで止める
 async function simTurnEnd(){if(G.sim.stage)return;G.sim.stage=1;await endTurn()}
@@ -117,7 +127,7 @@ const rushB=(p,pl)=>ai2(p,"fair")&&pl.act&&pl.act!=="stay"?(window.RUSH_BONUS??4
 //   見込みのない案に使う回数を減らし、良さそうな案どうしの比べ合いに回数を回す。最後は平均で選ぶ（同点なら先の案＝今のCPUのまま）
 async function ucbPlans(p,plans,bonus=()=>0,cap=Infinity){
   const K=window.ROLL_K||(ai2(p,"roll10")?10:3),N=Math.max(2*plans.length,K*Math.min(plans.length,cap)),n=plans.map(()=>0),s=plans.map(()=>0);
-  const one=async i=>{s[i]+=await rollout(p,plans[i]);n[i]++};
+  const one=async i=>{s[i]+=await rollout(p,plans[i],n[i]);n[i]++};
   for(let i=0;i<plans.length;i++){await one(i);await one(i)} // まず各案2回
   for(let t=2*plans.length;t<N;t++){
     const m=s.map((x,i)=>x/n[i]+bonus(plans[i])),lo=Math.min(...m),hi=Math.max(...m),c=Math.max(1,hi-lo)*0.5;
@@ -127,12 +137,12 @@ async function ucbPlans(p,plans,bonus=()=>0,cap=Infinity){
   for(let i=0;i<plans.length;i++){const v=s[i]/n[i]+bonus(plans[i]);tried.push([plans[i],v]);if(v>bv){bv=v;best=plans[i]}}
   return {best,bv,tried}}
 async function chooseTurnPlan(p){
-  const plans=turnPlans(p);
+  const plans=turnPlans(p);CRN_BASE=crnBase(p);
   let best=null,bv=-Infinity;
   const tried=[];ROLL_RUSH=false;
   const thr=ai2(p,"stance")?threatNext(p,opp(p)):null,danger=!!thr&&thr.lethal; // stance: 相手が次の手番で勝てそうな見込み（最大値）なら、構えも試す
   if(plans.length<=2){ // 選択肢は無いが、突撃キャラがいるか（と構えを試すか）だけ見る
-    const v=await (danger?rolloutN:rollout)(p,plans[0]);if(!ROLL_RUSH&&!danger)return null;best=plans[0];bv=v;tried.push([best,v])}
+    const v=danger?await rolloutN(p,plans[0]):await rollout(p,plans[0],0);if(!ROLL_RUSH&&!danger)return null;best=plans[0];bv=v;tried.push([best,v])}
   else if(ai2(p,"ucb")&&ai2(p,"multi")){const r=await ucbPlans(p,plans);for(const [pl,v] of r.tried)tried.push([pl,v]);best=r.best;bv=r.bv}
   else for(const pl of plans){const v=await rolloutN(p,pl);tried.push([pl,v]);if(v>bv){bv=v;best=pl}} // 同点なら先に試した方（今のCPUのまま）
   // ucb2（既定オン 12/03、ISMCTS の2段目。bench 1602戦 52.7%（50.9〜54.6）、1戦の計算時間は約1割増し）: 今は「いちばん良かった案」に後から行動の出し方（突撃の動かし方・アクション先の順・ガード役なし）を

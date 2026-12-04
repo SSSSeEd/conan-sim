@@ -40,6 +40,7 @@ function load({seed=1,files=FILES,init={}}={}){
   vm.runInContext("globalThis.__G=()=>G;globalThis.__setG=v=>{G=v}",ctx);getG=ctx.__G;
   ctx.reseed=s=>{x=s>>>0;y=cpuSeed(x)}; // 同じ乱数の並びから対戦をやり直す（ペア比較用）。CPU側の線も同じ種から決まる
   ctx.crnd=crnd; // CPU側の乱数（台本側で使う）
+  ctx.reseedCpu=s=>{y=s>>>0}; // CPU側の線だけやり直す（同じ盤面の判断を何度もさせる測定用、tools/selfagree.js）
   ctx.rnd=rnd; // ゲーム内と同じ乱数（台本側で使う）
   ctx.warns=warns; // console.warn の中身（探索の失敗など）
   ctx.ev=code=>vm.runInContext(code,ctx);
