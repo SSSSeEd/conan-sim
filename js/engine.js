@@ -364,7 +364,7 @@ async function reason(p,x){
   recAct(p,"reason",x);
   noteSlept(x);x.st="s";
   let lp=x===p.partner?(C(x).lp||1)+x.lpT+x.lpM:lpOf(x);
-  log(`${p.name} の ${C(x).nm} が推理（LP${lp}）`);
+  log(`${p.name} の ${x===p.partner?"パートナーの":""}${C(x).nm} が推理（LP${lp}）`); // パートナーの推理は書き分ける（SeEd 12/04: 解決編でパートナーが寝て事件解決を宣言できなかった）
   await showCpu(p,x,"推理",`${C(x).nm}（LP${lp}）`);
   const o=opp(p);
   lp=await FX.reasonLp(p,x,lp); // 中森青子 B01045: 相手の推理するキャラの元のLPを0にする

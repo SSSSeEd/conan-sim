@@ -20,7 +20,7 @@ function rvFeats(lines,N){
     else if(r=new RegExp(`^${n} はイベント (.+?) を使用した`).exec(m))f.used.push(r[1]);
     else if(new RegExp(`^${n} はアシスト`).test(m))f.assist++;
     else if(new RegExp(`^${n} はネクストヒント`).test(m))f.hint++;
-    else if(r=new RegExp(`^${n} の (.+?) が推理（LP`).exec(m)){f.reason++;f.actors.push(r[1])}
+    else if(r=new RegExp(`^${n} の (?:パートナーの)?(.+?) が推理（LP`).exec(m)){f.reason++;f.actors.push(r[1])}
     else if(r=new RegExp(`^${n} の (.+?)（AP\\d+）がアクション → (.+)$`).exec(m)){f.actors.push(r[1]);if(r[2]==="事件"){f.actCase++;f.caseBy.push(r[1])}else f.actChara++}
     else if(new RegExp(`^${n} の .+ の能力:「`).test(m))f.ability++;
     else if(/事件解決（証拠|証拠隠滅（/.test(m))f.solve=1}
