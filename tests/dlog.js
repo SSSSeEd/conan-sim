@@ -51,6 +51,7 @@ function expand(t){
     else if(h[0]==="探索")out.push({k:"search",who:pn(f[0].split(" ")[1]),pick:f[1],plans:f.slice(2).map(x=>{const j=x.indexOf(" ");return [x.slice(j+1),+x.slice(0,j)]})});
     else if(h[0]==="コンボ表")out.push({k:"combo",who:pn(f[0].split(" ")[1]),how:f[1]});
     else if(h[0]==="脅威")out.push({k:"threat",who:pn(f[0].split(" ")[1]),gainMax:+f[1],gainMin:+f[2],need:+f[3],lethal:f[4]==="1",parts:f[5]?f[5].split(","):[]});
+    else if(h[0]==="人案")out.push({k:"humanPlan",who:pn(f[0].split(" ")[1]),...JSON.parse(f.slice(1).join(S))});
     else if(h[0]==="勝切")out.push({k:"fin",who:pn(f[0].split(" ")[1]),need:+f[1],mis:+f[2],swift:f[3]||""});
     else log.push(l)}
   return {ev:out,log}}
@@ -86,3 +87,40 @@ module.exports.push(["対戦記録と詳しい対戦ログに、CPUの版（CPU_
   await H.play(w,{decks:[w.parseDeckText(D[0].text),w.parseDeckText(D[1].text)],search:[false,false]});
   const ver=w.ev("CPU_VER");assert.ok(/^\d{4}-\d{2}-\d{2}[a-z]?$/.test(ver),"CPU_VER は日付（同じ日の2つ目以降は末尾に b, c …） "+ver);
   assert.strictEqual(w.__G().rec.cpuVer,ver);assert.strictEqual(w.dlLoad().pop().cpuVer,ver)}]);
+module.exports.push(["人の手番の終わりに、人の案（humanPlan: 出した札・アシスト・能力先・ヒント・候補内か）が残り、テキスト版・短縮版にも出る。CPUの手番には残らない",async()=>{
+  const w=H.load({seed:9,init:{SIM_SAVE:1}});const D=[...w.ev("PRESETS"),...w.ENV_DECKS.decks];
+  w.ev("dlIsHuman=p=>p.idx===0"); // 席0を「人」として扱う（中身はCPUが指す）
+  let n=0,inC=0,ok=0;
+  for(let i=0;i<3;i++){await H.play(w,{decks:[w.parseDeckText(D[i*3].text),w.parseDeckText(D[i*7+2].text)],search:[true,true]});
+    const r=w.dlLoad().pop(),hp=r.ev.filter(e=>e.k==="humanPlan");
+    assert.ok(hp.length>=2,"humanPlan がある");assert.ok(hp.every(e=>e.who===0&&!e.err),"席0だけ・エラーなし");
+    // 手番ごとに1つ（決着した手番も含む）
+    assert.strictEqual(new Set(hp.map(e=>e.t)).size,hp.length,"同じ手番に2つ無い");
+    for(const e of hp){n++;const h=e.plan;
+      assert.ok(typeof h.play==="string"&&[0,1].includes(h.assist)&&[0,1].includes(h.abFirst)&&typeof h.hint==="number","項目の形");
+      assert.ok(["chara","case","不明"].includes(h.act)&&h.keep==="不明","act/keep");
+      assert.ok(typeof e.inCands==="boolean"&&Array.isArray(e.out)&&e.inCands===!e.out.length,"候補内か");
+      if(e.inCands)inC++;
+      // 出した札は、その手番の通常ログの「登場させた／使用した」の最初の札と同じ
+      const L=r.log.filter(([t])=>t===e.t).map(x=>x[1]),u=L.find(m=>new RegExp("^"+r.names[0]+" は (.+?)（Lv\\d+）を登場させた$|^"+r.names[0]+" はイベント (.+?) を使用した$").test(m));
+      if(h.play==="none")assert.ok(!u,"出していない");else if(u&&u.includes(h.playNm))ok++}
+    const T=w.dlText(r),c=w.dlCompact(r);assert.ok(T.includes("【人の案】")&&c.includes("人案 P0"),"テキスト版・短縮版に出る");
+    // 短縮版から読み戻せる
+    const x=expand(c).ev.filter(e=>e.k==="humanPlan"),y=w.dlEvs(r).filter(e=>e.k==="humanPlan");
+    assert.strictEqual(JSON.stringify(x.map(norm)),JSON.stringify(y.map(norm)),"短縮版の読み戻し")}
+  assert.ok(ok>=n*0.5,`出した札がログと合う ${ok}/${n}`);
+  // 探索ありのCPUが席0なら、選ぶ案は turnPlans の中なので、ほとんど候補内
+  assert.ok(inC>=n*0.6,`候補内 ${inC}/${n}`);console.log(`   (参考) 人の案 ${n}手番、候補内 ${inC}`)}]);
+module.exports.push(["planOfHuman: 行動の並びから案を直す（アシスト先・能力先・アクション先・突撃の動かし方・候補外の理由）",async()=>{
+  const w=H.load({seed:1});const f=w.ev("planOfHuman"),c=(k,n,tg)=>({kind:k,card:n?{n,nm:n}:null,target:tg});
+  const eq=(a,b)=>assert.strictEqual(JSON.stringify(a),JSON.stringify(b));
+  const ctx={partner:"P",plans:[{play:"A",assist:0,abFirst:0,ab:""},{play:"B",assist:1,abFirst:0,ab:""},{play:"none",assist:0,abFirst:0,ab:""},{play:"A",assist:0,abFirst:1,ab:""}]};
+  let r=f([c("assist","P"),c("use","B"),c("action","B","事件"),c("reason","X")],ctx);
+  eq([r.plan.play,r.plan.assist,r.plan.act,r.plan.order,r.plan.ab,r.inCands],["B",1,"case","","none",true]);
+  r=f([c("reason","X"),c("ability:y","Z"),c("use","A"),c("hint"),c("hintUse","Q")],ctx);
+  eq([r.plan.play,r.plan.order,r.plan.abFirst,r.plan.hint,r.plan.act,r.inCands],["A","act",1,1,"不明",true]);
+  r=f([c("use","A"),c("assist","P")],ctx);eq([r.plan.assist,r.ex.assistAfter,r.inCands],[0,1,true]);
+  r=f([c("assist","P"),c("use","A")],ctx);eq([r.inCands,r.out],[false,["アシストしてから出す案が無い"]]);
+  r=f([c("use","C")],ctx);eq(r.out,["出した札が候補に無い"]);
+  r=f([c("reason","P")],ctx);eq([r.plan.play,r.plan.order,r.inCands],["none","",true]);
+  r=f([c("use","A")],{partner:"P",plans:null});assert.strictEqual(r.inCands,null)}]);

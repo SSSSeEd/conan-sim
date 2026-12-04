@@ -109,3 +109,10 @@
 - `node tools/rl_fit.js 出力.json データ.jsonl… [--l2 30] [--base] [--sym] [--drop 自分.act,…]`: ロジスティック回帰（デッキの強さは学習のときだけ固定効果で吸収）。`--base` は今の点数で足りない分だけ学ぶ形。勝敗の当たり具合を今の点数と比べて出す。
 - 結果（cpulog/2026-12.md）: 当たり具合は手調整より良いのに、CPUに入れると全部弱くなった（本測定 46.4%、事前測定 40〜51%）。勝っている側に多い盤面を高く見て、推理より場を残す。学習し直すと重みの符号が変わる。スイッチ rlEval は削除（差分は共有フォルダ notes/rleval-experiment-2026-12-04.patch、データは data/rl-2026-12-04/）。
 - `evalFeatsNamed(me)` は名前つきの特徴（指示書T6、逆強化学習の下準備）。今の点数（evalState）には使っていない。
+
+## 2026-12-04 追記: 人の案（humanPlan）を詳しい対戦ログに残す（T8、回答11章の手順7）
+- 人の手番の終わり（endTurn、手番中の決着なら dlSave）に `dl("humanPlan")`。材料は通常ログの行ではなく `G.rec.acts`（カードID・順番・一手戻すと一緒に巻き戻る）。
+- 手番の始め（dlSnap の直後、`dlHpStart`）に `turnPlans(p)` の一覧を取っておき、人の案（play・assist・abFirst）が一覧に無ければ `inCands:false` と `out` に理由。
+- `act` は出したキャラがその手番にアクションしたときだけ（chara/case）、それ以外と `keep` は "不明"。
+- CPUの手番・探索の試しでは何もしない（golden 300戦一致）。テストで席0を人として扱うときは `dlIsHuman` を差し替える（tests/dlog.js）。
+- 保存の仕方とファイル名の決まりは human-logs/README.md。
