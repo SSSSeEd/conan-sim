@@ -73,7 +73,7 @@ function buildActs(box,x,p,z){
       if(z==="partner"){btn2(box,"アシスト",()=>assist(p),{disabled:x.st!=="a"});btn2(box,FX.eraseEvidence(p)?"証拠隠滅（相手の敗北）":"事件解決",()=>solve(p),{disabled:x.st!=="a"||!p.solved,primary:p.solved&&p.ev.length>=p.level})}
     }
     if(z==="field"||z==="case"||z==="pa"||z==="ev"||z==="file"){
-      for(const a of FX.abilities(p,x))btn2(box,`能力: ${a.label}${a.turn1?"（ターン1）":""}`,()=>FX.useAbility(p,x,a),{disabled:!a.ok});
+      for(const a of FX.abilities(p,x)){const why=!a.ok&&a.why&&a.why(p,x);btn2(box,`能力: ${a.label}${a.turn1?"（ターン1）":""}${why?`［使えない理由: ${why}］`:""}`,()=>FX.useAbility(p,x,a),{disabled:!a.ok})}
     }
   }
   if(FX.automated(x))box.insertAdjacentHTML("beforeend",'<div class="meta" style="flex-basis:100%">このカードの効果は自動で処理されます。</div>');
@@ -116,7 +116,11 @@ function pileMenu(p,kind){
       add("上から1枚をリムーブ",()=>{const x=popDeck(p);if(x){p.rm.push(x);log(`[手動] ${p.name} はデッキ上の ${C(x).nm} をリムーブ`,"n")}});
       add("シャッフル",()=>{shuffle(p.deck);log(`[手動] ${p.name} はデッキをシャッフル`,"n")});
       add("上から見る…",()=>setTimeout(()=>peekDeck(p),0));
+      if(G.cfg.verify)add("【検証】次に来るカードを選ぶ…",()=>setTimeout(()=>verifyArrange(p,5,"手動（効果で引くカードなど）").then(render),0));
+      if(G.cfg.verify)add("【検証】公開して手札に加える…",()=>setTimeout(()=>verifyReveal(p).then(render),0));
+      if(G.cfg.verify)add("【検証】手札のカードを山札と入れ替える…",()=>setTimeout(()=>verifySwap(p,p.hand,"手札").then(render),0));
     }
+    if(G.cfg.verify&&kind==="ev")add(`【検証】${label}のカードを山札と入れ替える…`,()=>setTimeout(()=>verifySwap(p,list,label).then(render),0));
     if(kind==="ev")add("一番上をリムーブ",()=>{const x=p.ev.pop();if(x){p.rm.push(x);log(`[手動] ${p.name} の証拠を1つリムーブ`,"n")}});
     const c=document.createElement("button");c.className="primary";c.textContent="閉じる";c.onclick=()=>done();o.appendChild(c);
   });
@@ -142,6 +146,7 @@ function render(){
   document.getElementById("meSide").replaceChildren(sideEl(me,false));
   document.getElementById("board").classList.toggle("p1first",G.first===1);
   renderGuide();
+  document.documentElement.classList.toggle("targeting",!!(G.ui.mode&&G.ui.mode.kind==="target"));
   const T=document.getElementById("topbar");T.innerHTML="";
   const p=cur();
   T.insertAdjacentHTML("beforeend",`<h1>コナンTCG 卓上シミュレータ</h1><span class="phase">${G.over?"終了":`${G.turnNo}T ${esc(p.name)}`}</span>
@@ -161,7 +166,7 @@ function render(){
   b(`演出: ${(SPEEDS[speedKey()]||SPEEDS.slow).label}`,()=>{const ks=Object.keys(SPEEDS);const n=ks[(ks.indexOf(speedKey())+1)%ks.length];try{localStorage.setItem("conan-sim-speed",n)}catch(e){}toast(`演出の速さ: ${SPEEDS[n].label}`);render()},{cls:"tb-extra"});
   if(!R.classList.contains("compact"))b(`配置: ${R.classList.contains("lr")?"左右":"上下"}`,()=>{let n="lr";try{n=(localStorage.getItem("conan-sim-layout")||"lr")==="lr"?"tb":"lr";localStorage.setItem("conan-sim-layout",n)}catch(e){}applyCompact();render();if(n==="lr"&&!R.classList.contains("lr"))toast("画面幅が足りないので上下のままです")},{cls:"tb-extra"});
   b("降参",async()=>{const v=await ask("降参しますか？","",[{label:"降参する",value:true},{label:"続ける",value:false,primary:true}]);if(v)lose(human?p:me,"降参")},{cls:"tb-extra"});
-  b(R.classList.contains("spectate")?"観戦をやめる":"デッキ選択へ",async()=>{const v=await ask("対戦を中断してデッキ選択に戻りますか？",R.classList.contains("spectate")?"":"デッキ選択の画面の「続きから」で再開できます。",[{label:"戻る",value:true},{label:"続ける",value:false,primary:true}]);if(v)showSetup()},{cls:"tb-extra tb-quit"});
+  b(R.classList.contains("spectate")?"観戦をやめる":"デッキ選択へ",async()=>{const v=await ask("対戦を中断してデッキ選択に戻りますか？",R.classList.contains("spectate")?"":"この対戦は途中から再開できません。",[{label:"戻る",value:true},{label:"続ける",value:false,primary:true}]);if(v)showSetup()},{cls:"tb-extra tb-quit"});
 }
 function renderGuide(){
   const g=document.getElementById("guide");const p=cur();let cls="",h="",t="";
@@ -179,6 +184,8 @@ function renderGuide(){
     steps.push("③ 終わったら「ターン終了」");t=steps.join("　")}
   g.className=cls;g.innerHTML=`<b>${esc(h)}</b><span>${esc(t)}</span>`;
 }
+// 「ターン1」の能力を今のターンにすでに使ったか（見た目のグレー化用。読み取りだけ）
+function usedT1(p,x){try{return G.turn===p.idx&&FX.abilities(p,x).some(a=>a.turn1&&turnCount(x,a.key)>0)}catch(e){return false}}
 function sideEl(p,top){
   const s=document.createElement("section");s.className="side"+(top?" opp":" me")+(G.turn===p.idx?" active-turn":"");
   const showHand=!p.cpu&&(top?!G.cfg.cpu:true)||p.cpu&&G.showOppHand;
@@ -187,7 +194,7 @@ function sideEl(p,top){
   const box=el=>{const w=document.createElement("div");w.appendChild(el);sp.appendChild(w)};
   const ce=cardEl(p.caseC);if(p.solved)ce.insertAdjacentHTML("beforeend",'<span class="case-tag">解決編</span>');
   ce.onclick=()=>showDetail(p.caseC,true);box(ce);
-  if(p.pLoc==="area"){const pe=cardEl(p.partner);if(G.ui.act&&G.ui.act.a===p.partner)pe.classList.add("acting");if(!p.cpu&&G.turn===p.idx&&!G.over&&p.partner.st==="a")pe.classList.add("ready");pe.onclick=()=>showDetail(p.partner,true);box(pe)}
+  if(p.pLoc==="area"){const pe=cardEl(p.partner);if(G.ui.act&&G.ui.act.a===p.partner)pe.classList.add("acting");if(!p.cpu&&G.turn===p.idx&&!G.over&&p.partner.st==="a")pe.classList.add("ready");if(usedT1(p,p.partner)){pe.classList.add("used");pe.insertAdjacentHTML("beforeend",'<span class="usedtag">能力使用済</span>')}pe.onclick=()=>showDetail(p.partner,true);box(pe)}
   else{const d=document.createElement("div");d.className="slot";d.innerHTML='<span style="color:var(--ink-dim);font-size:11px;text-align:center">パートナー<br>FILE中</span>';sp.appendChild(d)}
   for(const x of p.pa){const e=cardEl(x);e.title="パートナーエリア";e.classList.add("in-pa");e.onclick=()=>showDetail(x,true);box(e)} // パートナーエリアに移ったキャラ・MR
   // 中: 現場
@@ -198,11 +205,14 @@ function sideEl(p,top){
     if(G.ui.act){if(G.ui.act.a===x)e.classList.add("acting");if(G.ui.act.t===x)e.classList.add("targeted")}
     if(human&&(canAct(x,p,"reason")||canAct(x,p,"chara")||canAct(x,p,"case")))e.classList.add("ready");
     if(G.ui.mode&&G.ui.mode.kind==="target"&&p!==cur()&&(x.st!=="a"||hitsActive(G.ui.mode.atk,cur(),x))&&!FX.noTarget(cur(),x))e.classList.add("tgt");
+    if(usedT1(p,x)){e.classList.add("used");e.insertAdjacentHTML("beforeend",'<span class="usedtag">能力使用済</span>')}
     e.onclick=()=>{
       if(G.ui.mode&&G.ui.mode.kind==="target"&&p!==cur()){const a=G.ui.mode.atk;G.ui.mode=null;act(()=>declareAction(cur(),a,x));return}
       showDetail(x,true)};
     sl.appendChild(e)}
-  for(let i=p.field.length;i<5;i++){const d=document.createElement("div");d.className="slot";sl.appendChild(d)}
+  const hs=!p.cpu&&G.turn===p.idx&&!G.over&&_sel&&p.hand.includes(_sel)&&!playableReason(p,_sel,false)?C(_sel).t:null; // 手札を選んだとき、置ける場所を光らせる
+  if(hs==="イベント")sl.classList.add("drop-ev");
+  for(let i=p.field.length;i<5;i++){const d=document.createElement("div");d.className="slot"+(hs==="キャラ"?" drop":"");if(hs==="キャラ")d.dataset.drop="ここに登場";sl.appendChild(d)}
   // 右: 山札類（カードを置いた見た目）
   const inf=document.createElement("div");inf.className="pinfo";
   inf.innerHTML=`<div class="pname"><span class="ord">${G.first===p.idx?"先攻":"後攻"}</span>${esc(p.name)}${p.cpu?"（CPU）":""}</div>`;
@@ -234,8 +244,8 @@ function sideEl(p,top){
   const hd=document.createElement("div");hd.className="hand";
   if(showHand){const fan=!top&&document.documentElement.classList.contains("portrait"),hn=p.hand.length,
     hov=fan&&hn>1?Math.max(-50,Math.min(4,(window.innerWidth-48-hn*68)/(hn-1))):0;let hi=0;
-   for(const x of p.hand){const e=cardEl(x);
-    if(fan){const k=hi-(hn-1)/2,sp=Math.min(4,18/Math.max(1,hn));e.style.setProperty("--r",(k*sp)+"deg");e.style.setProperty("--y",Math.min(14,k*k*1.6)+"px");if(hi)e.style.marginLeft=hov+"px"}hi++;if(G.turn===p.idx&&!p.cpu&&!playableReason(p,x,false))e.classList.add("playable");if(x===_sel)e.classList.add("sel");e.onclick=()=>showDetail(x,true);hd.appendChild(e)}}
+   for(const x of p.hand){const e=cardEl(x,{faceUp:!isVfDummy(x)});if(isVfDummy(x))e.title="裏向きの手札（タップで中身を選ぶ）";
+    if(fan){const k=hi-(hn-1)/2,sp=Math.min(4,18/Math.max(1,hn));e.style.setProperty("--r",(k*sp)+"deg");e.style.setProperty("--y",Math.min(14,k*k*1.6)+"px");if(hi)e.style.marginLeft=hov+"px"}hi++;if(G.turn===p.idx&&!p.cpu&&!G.over){if(!playableReason(p,x,false))e.classList.add("playable");else e.classList.add("unplayable")}if(x===_sel)e.classList.add("sel");e.onclick=()=>isVfDummy(x)?verifyHand(p,x).then(ok=>{render();if(ok)showDetail(x,true)}):showDetail(x,true);hd.appendChild(e)}}
   else{const bk=document.createElement("div");bk.className="backs";bk.innerHTML=p.hand.map(()=>'<span class="back"></span>').join("")+`<span style="margin-left:6px">手札 ${p.hand.length}枚</span>`;hd.appendChild(bk)}
   s.append(sp,sl,inf,hd,fz);
   return s;
@@ -260,6 +270,6 @@ function uiUndo(logN){
   render();toast("一手戻しました");
 }
 function showEndMenu(p,why){ // 対戦が終わったときのメニュー
-  const endMenu=()=>ask("ゲーム終了",`${p.name} の勝利\n${why}`,[{label:"フィードバックを書く",value:"fb",primary:true},{label:"もう一度（同じデッキ）",value:"again"},{label:"デッキ選択に戻る",value:"setup"},{label:"盤面を見る",value:"view"}]).then(async v=>{
-    if(v==="fb"){await feedbackPage(G.rec);endMenu()}else if(v==="again")startGame(G.cfg);else if(v==="setup")showSetup()});
+  const endMenu=()=>ask("ゲーム終了",`${p.name} の勝利\n${why}`,[{label:"フィードバックを書く",value:"fb",primary:true},{label:"詳しいログをコピー",value:"dl"},{label:"もう一度（同じデッキ）",value:"again"},{label:"デッキ選択に戻る",value:"setup"},{label:"盤面を見る",value:"view"}]).then(async v=>{
+    if(v==="fb"){await feedbackPage(G.rec);endMenu()}else if(v==="dl"){const r=dlLoad().find(x=>x.start===G.rec.start);if(r)await dlogMenu(r);else toast("詳しいログがありません");endMenu()}else if(v==="again")startGame(G.cfg);else if(v==="setup")showSetup()});
   endMenu()}

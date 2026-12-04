@@ -3,6 +3,13 @@ const assert=require("assert");
 const {board}=require("./rules.js");
 const R="B01019"; // 効果文なし（カットインだけ）のキャラ Lv2
 module.exports=[
+  ["CPUがリムーブする札を選ぶと、動かす前にその札を画面に見せる（showCards）。公開（revealFromHand）も同じ",async w=>{
+    const G=board(w,{p0:{hand:[R,"B01019"]}});const p=G.P[0];p.cpu=true;const [a]=p.hand;
+    const seen=[];w.showCards=async(q,t,s,cs)=>{seen.push([t,cs.slice()])};
+    await w.ev("pickCards")(p,"リムーブするカード","",p.hand.slice(),{min:1,max:1,ai:c=>[a]});
+    assert.strictEqual(seen.length,1);assert.ok(seen[0][1].length===1&&seen[0][1][0]===a);
+    await w.ev("revealFromHand")(p,()=>true,"公開するカード",{must:true,ai:c=>[a]});
+    assert.strictEqual(seen.length,2);assert.ok(seen[1][1].length===1&&seen[1][1][0]===a)}],
   ["pickCards の can: 全カードを見せても CPU は対象外（can が false）を選ばない（バーボン B03111 の手札公開）",async w=>{
     const G=board(w,{p0:{hand:[R,"B01019"]}});const [a,b]=G.P[0].hand;
     const r=await w.ev("pickCards")(G.P[0],"t","",[a,b],{min:1,max:1,can:y=>y===b,ai:c=>c.slice(0,1)});
@@ -211,6 +218,15 @@ module.exports=[
     p.partner=w.inst("B11095");p.caseC=w.inst("B11099");
     await w.FX.endTurn(p);assert.ok(!G.over,"事件が探偵VS怪盗でないので勝てない");
     p.caseC=w.inst("B11098");await w.FX.endTurn(p);assert.ok(G.over)}],
+  ["怪盗キッド B11031: 事件が探偵VS怪盗（コナンVS怪盗キッド）で、お互いの証拠が合わせて5つ以上のときだけ手札リムーブの能力を宣言できる。スリープの能力は登場したターンでも使える",async w=>{
+    const G=board(w,{p0:{field:["B11031"],hand:[R,R],ev:[R,R,R]},p1:{field:[R],ev:[R,R]}});const p=G.P[0],[x]=p.field,a=w.ev("DEF")["1197"].abilities[0];
+    p.caseC=w.inst("D01016");assert.ok(!a.can(p,x),"事件が探偵VS怪盗でないので宣言できない");
+    p.caseC=w.inst("B11098");assert.ok(a.can(p,x),"探偵VS怪盗で証拠が合わせて5つなら宣言できる（相手の証拠も数える）");
+    p.ev.pop();assert.ok(!a.can(p,x),"証拠が合わせて4つなら宣言できない");assert.ok(/合わせて4つ/.test(a.why(p,x)),"使えない理由を表示する");p.ev.push(w.inst(R));
+    x.st="s";assert.ok(w.FX.abilities(p,x).find(b=>b.key==="ab0").ok,"スリープ状態でも宣言できる（アクティブにする）");
+    await a.run(p,x);assert.strictEqual(x.st,"a");assert.strictEqual(G.P[1].field[0].st,"s");
+    const b=w.ev("DEF")["1197"].abilities[1];G.P[1].field[0].st="a";assert.ok(!b.can(p,x)&&/スリープ状態のキャラがいない/.test(b.why(p,x)));
+    G.P[1].field[0].st="s";x.fresh=true;assert.ok(b.can(p,x)&&w.FX.abilities(p,x).find(b=>b.key==="ab1").ok,"登場したターンでもスリープのコストを払って宣言できる");x.fresh=false;assert.ok(b.can(p,x))}],
   ["服部平次＆ジョディ B11096: 登場時にAP8000以下をリムーブ。APが4000以上低い相手を指定したら手札1枚で証拠を得る",async w=>{
     const G=board(w,{p0:{field:["B11096","B11039"],hand:[R,R,R]},p1:{field:[R]}});const p=G.P[0],[x,y]=p.field;
     await w.FX.enter(p,x);assert.strictEqual(G.P[1].field.length,0);G.P[1].field.push(w.inst("B01019"));
@@ -871,6 +887,21 @@ module.exports=[
   ["阿笠博士 B01012: 能力で登場したレベル6以下の［少年探偵団］をアクティブにして迅速",async w=>{
     const G=board(w,{p0:{field:["B01012"],hand:["B01008"]}});const p=G.P[0];const y=p.hand[0];await w.ev("enterByEffect")(p,y,"s");
     assert.strictEqual(y.st,"a","スリープ状態で登場してもアクティブになる");assert.ok(y.kw.includes("迅速"))}],
+  ["阿笠博士 B01012: 1つの効果で複数の探偵団が登場したら、その中から1枚を選んでアクティブにする（最初に出た1体に固定しない）",async w=>{
+    const G=board(w,{p0:{field:["B01012"],hand:["B01008","B01008"]}});const p=G.P[0];const [a,b]=p.hand;
+    await w.ev("resolving")(async()=>{await w.ev("enterByEffect")(p,a,"a");await w.ev("enterByEffect")(p,b,"s")},p);
+    assert.strictEqual(b.st,"a","スリープで登場した方を選べる（AIはスリープ側を優先）");assert.ok(b.kw.includes("迅速"));assert.ok(!a.kw.includes("迅速"),"1枚だけ")}],
+  ["京極真 B06068: 【絆鈴木園子】コンタクトで相手をリムーブしたら、手札1枚リムーブでアクティブになり突撃［事件］（園子がいないと発動しない）",async w=>{
+    for(const bond of [true,false]){
+      const G=board(w,{p0:{field:bond?["B06068","B06069"]:["B06068"],hand:[R,R]},p1:{field:[R],ev:[R]}});const p=G.P[0],[k]=p.field;k.st="s";const h=p.hand.length;
+      await w.FX.contactWin(p,k,G.P[1].field[0]);
+      if(bond){assert.strictEqual(k.st,"a");assert.ok(k.kw.includes("突撃［事件］"));assert.strictEqual(p.hand.length,h-1)}
+      else{assert.strictEqual(k.st,"s","園子がいなければ発動しない");assert.strictEqual(p.hand.length,h)}}}],
+  ["京極真 B10037: 味方のAP10000以上がコンタクトで勝つとAP＋4000し、そのAPなら1枚引いてアクティブにできる（カットインで10000になった判定時のAPで見る）",async w=>{
+    const G=board(w,{p0:{field:["B10037",R],hand:[R,R]},p1:{field:[R]}});const p=G.P[0],[k,h]=p.field;k.st="s";const n=p.hand.length;
+    await w.FX.contactWin(p,h,G.P[1].field[0],10000);
+    assert.strictEqual(w.apOf(k),10000,"AP＋4000");assert.strictEqual(p.hand.length,n-1);
+    await w.FX.contactWin(p,k,G.P[1].field[0],10000);assert.strictEqual(k.kyWin,G.turnNo,"宣言条件（このターンに自分とのコンタクトで除去）")}],
   ["鈴木園子 B07063: AP7000以上のキャラがアクションすると、コンタクト勝利で1枚引く能力を与える",async w=>{
     const G=board(w,{p0:{field:["B07063","B04052"]}});const p=G.P[0],[x,y]=p.field;await w.FX.onAction(p,y,null);assert.ok(y.kw.includes("勝利ドロー1"));
     const h=p.hand.length;await w.FX.contactWin(p,y,G.P[1].field[0]||w.inst(R));assert.strictEqual(p.hand.length,h+1)}],
@@ -908,6 +939,11 @@ module.exports=[
   ["レベル3: 大上祝善 B05050 はFILEエリアから手札に加えたとき、リムーブエリアの［探偵］を手札に加えて自分をリムーブする",async w=>{
     const det=w.CARD_DB.find(c=>c.t==="キャラ"&&(c.ct||"").split(",").includes("探偵")).n;
     const G=board(w,{p0:{field:["B05050"],rm:[det]}});const p=G.P[0];await w.FX.onLeave({fileHand:true,p,turn:0});assert.ok(p.hand.some(y=>y.n===det));assert.ok(!p.field.length)}],
+  ["松田陣平＆萩原研二 B10065: ターン終了時の［警察］登場は、CPUなら現場に空きがあるときだけ行う（いっぱいだと自分のキャラを1体外すことになる。SeEd 11/24 実況T11）",async w=>{
+    for(const [n,want] of [[4,true],[5,false]]){
+      const G=board(w,{p0:{field:["B10065","B08074",...Array(n-2).fill(R)],hand:[R,R],rm:["B10073"],deck:[R,R,R,R,R]},p1:{field:[R]}});
+      const p=G.P[0];p.cpu=true;await w.ev("DEF")["1121"].endTurn(p);
+      assert.strictEqual(p.field.some(y=>w.C(y).nm==="鬼塚八蔵"),want,(want?"空きがあるので登場させる":"現場がいっぱいなので断る")+` 現場${n}体`)}}],
   ["レベル3: 大滝悟郎 B09028 は［大阪府警］が2枚以上いるときだけスリープ状態でもガードできる",async w=>{
     const G=board(w,{p0:{field:["B09028"]}});const x=G.P[0].field[0];x.st="s";assert.ok(!w.FX.canGuardSleeping(x));
     const osk=w.CARD_DB.find(c=>c.t==="キャラ"&&(c.ct||"").split(",").includes("大阪府警")).n;G.P[0].field.push(w.inst(osk),w.inst(osk));assert.ok(w.FX.canGuardSleeping(x))}],
@@ -917,4 +953,21 @@ module.exports=[
     await ch(p,"スリープさせるキャラ",()=>true,{ai});{const r=seen.pop();assert.ok(r.length===1&&r[0]===a,"スリープ対象はアクティブのみ")};
     await ch(p,"スタンさせるキャラ",()=>true,{ai});{const r=seen.pop();assert.ok(r.length===2&&r[0]===a&&r[1]===s,"スタン対象はスタン中を除く")};
     await ch(p,"セットしてスリープさせる相手のキャラ",()=>true,{ai});assert.strictEqual(seen.pop().length,3)}],
+  // ---- プリセットのキッド（スタンキッド・SeEd青白・白X3zM3U7m）だけが使うカード（2026-12-04 確認。notes/standard-too-strong-2026-12-03.md） ----
+  ["怪盗キッド＆白馬探 B06066: ターン終了時、自分の現場のスリープ/スタンが3枚以上なら1枚アクティブ。2枚では何もしない",async w=>{
+    const G=board(w,{p0:{field:["B06066",R,R]},p1:{field:[R]}});const p=G.P[0],[x,a,b]=p.field;
+    x.st="s";a.st="s";b.st="a";await w.FX.endTurn(p);assert.deepStrictEqual([x.st,a.st,b.st],["s","s","a"],"2枚では起きない");
+    b.st="x";await w.FX.endTurn(p);assert.strictEqual([x,a,b].filter(y=>y.st==="a").length,1,"3枚で1枚だけ起きる")}],
+  ["怪盗キッド＆白馬探 B06066: 宣言のコストは同じ特徴のキャラでもよく、相手のAP8000以下をデッキの下へ",async w=>{
+    const G=board(w,{p0:{field:["B06066","B03046"]},p1:{field:[R]}});const p=G.P[0],[x,k]=p.field,[t]=G.P[1].field;
+    const a=w.ev("DEF")["0687"].abilities[0];assert.ok(a.can(p,x));x.st="s";assert.ok(a.can(p,x),"同じ［怪盗］の B03046 がアクティブならコストにできる");
+    await a.run(p,x);assert.strictEqual(k.st,"s");assert.ok(!G.P[1].field.includes(t));assert.strictEqual(G.P[1].deck[G.P[1].deck.length-1],t)}],
+  ["「よォ名探偵…」B04042: パートナー白・解決編のときだけ、レベル合計10以下の2枚までスタン",async w=>{
+    const G=board(w,{p0:{hand:["B04042"]},p1:{field:["B01008","B01019","B01008"]}});const p=G.P[0],q=G.P[1];p.partner=w.inst("B01042");
+    await w.FX.event(p,p.hand[0]);assert.ok(q.field.every(y=>y.st==="a"),"事件編では効果なし");
+    p.solved=true;await w.FX.event(p,p.hand[0]);const st=q.field.filter(y=>y.st==="x");
+    assert.strictEqual(st.length,2);assert.ok(st.reduce((s,y)=>s+w.ev("lvOf")(y),0)<=10)}],
+  ["怪盗キッド B03046: パートナー白なら、相手のスタン状態のキャラはオートフェイズでスリープにならずスタンのまま",async w=>{
+    const G=board(w,{p0:{field:["B03046"]},p1:{field:[R]}});const p=G.P[0],q=G.P[1];p.partner=w.inst("B01042");q.field[0].st="x";
+    assert.ok(w.FX.keepStun(q));p.partner=w.inst("B01001");assert.ok(!w.FX.keepStun(q),"パートナーが白でなければ解除される")}],
 ];

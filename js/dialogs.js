@@ -8,7 +8,7 @@ function hl(s){return esc(s).replace(/(【[^】]+】|〚[^〛]+〛)/g,'<span cla
 function modal(build){
   return new Promise(res=>{
     const bg=document.getElementById("modal-bg"),m=document.getElementById("modal");
-    m.innerHTML="";bg.hidden=false;document.documentElement.classList.add("modalopen");
+    m.innerHTML="";m.classList.remove("choosing");bg.hidden=false;document.documentElement.classList.add("modalopen");
     const done=v=>{bg.hidden=true;m.innerHTML="";document.documentElement.classList.remove("modalopen");res(v)};
     build(m,done);
     const f=m.querySelector("button");if(f)f.focus();
@@ -36,7 +36,7 @@ function askText(title,body,init){
 function chooseCards(title,body,cards,{min=0,max=1,okLabel="決定",faceUp=true,can=null,tag=null}={}){
   return modal((m,done)=>{
     m.insertAdjacentHTML("beforeend",`<div class="mt">${esc(title)}</div>${body?`<div class="mb">${hl(body)}</div>`:""}<div class="cards"></div><div class="opts"></div>`);
-    const sel=new Set();const box=m.querySelector(".cards");
+    m.classList.add("choosing");const sel=new Set();const box=m.querySelector(".cards");
     const ok=document.createElement("button");ok.className="primary";ok.textContent=okLabel;
     const upd=()=>{ok.disabled=sel.size<min||sel.size>max;ok.textContent=`${okLabel}（${sel.size}）`};
     for(const x of cards){const el=cardEl(x,{faceUp});
@@ -68,6 +68,35 @@ function orderCards(title,cards,{body,okLabel="この順番で戻す",keepLabel=
 
 // ===== 記録の圧縮コピー（長いログがコピーできないとき） =====
 // 人には読めない短い形（js/feedback.js の pack）。ログなし=分析に要るものだけ。貼り付けて読み込み画面に入れれば元に戻る
+// 詳しい対戦ログ（dlog.js）のコピー・保存。圧縮はしない（そのまま貼って読める形）
+async function dlogCopy(r,compact){const t=compact?dlCompact(r):dlText(r);let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
+  if(ok)toast(`詳しいログをコピーしました（${Math.round(t.length/1000)}KB）`);
+  else await ask("コピーできませんでした","下の内容を選んでコピーするか、保存を使ってください。\n\n"+t.slice(0,20000),[{label:"OK",value:1,primary:true}])}
+async function dlogFile(r,kind){const json=kind==="json",body=json?JSON.stringify(r,null,1):kind==="cmp"?dlCompact(r):dlText(r),type=json?"application/json":"text/plain";
+  const name=`conan-sim-detail-${r.start.slice(0,16).replace(/[-:T]/g,"")}${kind==="cmp"?"-short":""}.${json?"json":"txt"}`;
+  const blob=new Blob([body],{type});
+  try{const f=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia("(pointer:coarse)").matches){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+async function dlogMenu(r){const v=await ask("詳しい対戦ログ",`${r.names[0]} vs ${r.names[1]}（${r.decks[0]} / ${r.decks[1]}）${r.turns}ターン\n通常のログに、手札の中身・ドロー・選択の候補と選んだ札・ガード/カットインの判断材料・探索の点数を足したものです。`,
+  [{label:"振り返り（勝負所を文章で）",value:"rv",primary:true},{label:"コピー（短縮版・分析用）",value:"cpc"},{label:"短縮版を保存",value:"cmp"},{label:"コピー（通常テキスト）",value:"cp"},{label:"通常テキストで保存",value:"txt"},{label:"JSONで保存",value:"json"},{label:"閉じる",value:0}]);
+  if(v==="rv")await dlogReview(r);else if(v==="cpc")await dlogCopy(r,true);else if(v==="cp")await dlogCopy(r);else if(v==="txt"||v==="json"||v==="cmp")await dlogFile(r,v)}
+// 対戦後の振り返り（js/review.js）: 人の手番ごとにCPUの探索と比べ、勝負所を定型文で出す。探索を回すので数秒〜十数秒かかる
+async function dlogReview(r){
+  if(G&&!G.over&&G.rec){toast("対戦中は使えません（対戦が終わってから）");return}
+  let text="";
+  await modal((m,done)=>{
+    m.insertAdjacentHTML("beforeend",`<div class="mt">振り返り</div><div class="mb frbody" id="rvBody" style="font-size:13px;line-height:1.5">計算しています…</div>
+      <div class="opts"><button id="rvCopy" disabled>コピー</button><button class="primary" id="rvClose">閉じる</button></div>`);
+    m.querySelector("#rvClose").onclick=()=>done();
+    const body=m.querySelector("#rvBody");
+    reviewGame(r,{onProgress:(i,n)=>{body.textContent=`計算しています… ${i}/${n}手番`}}).then(res=>{
+      text=res.lines.join("\n");
+      const cardsHtml=res.cards.map(c=>`<div class="rvcard"><div class="rvt">${c.t}<small>ターン目</small></div><div class="rvitems">${c.items.map(i=>`<div class="rvit sev-${i.sev}"><span class="rvs">${i.sev}</span><div><b>${esc(i.head)}</b><div class="rvd">${esc(i.detail)}</div></div></div>`).join("")}</div></div>`).join("");
+      body.style.whiteSpace="normal";
+      body.innerHTML=`<div class="rvhead">${esc(res.head)}</div>${res.note?`<div class="rvd">${esc(res.note)}</div>`:`<div class="rvd">勝負所の手番（大＝特に大きい取りこぼし）</div>`}${cardsHtml}<div class="rvfoot">盤面の定型判定とCPUの探索の点数だけの参考です。カードの細かい効果読みや相手の手札の推測は含みません。</div>`;
+      const c=m.querySelector("#rvCopy");c.disabled=false;
+      c.onclick=async()=>{try{await navigator.clipboard.writeText(text);toast("コピーしました")}catch(e){toast("コピーできませんでした")}}
+    }).catch(e=>{console.warn(e);body.textContent="振り返りを作れませんでした"})})}
 async function copyPacked(recs,{log}={}){
   const list=Array.isArray(recs)?recs:[recs];
   let chunks;try{chunks=await Feedback.packChunks(list,{parse:t=>parseDeckText(t),nameOf:n=>(DB[n]||{}).nm||n,log},{per:10})}catch(e){console.warn(e);toast("圧縮できませんでした");return}
@@ -163,4 +192,90 @@ function feedbackPage(rec){
         else await ask("コピーできませんでした","下の内容を選んでコピーし、送信画面に貼り付けてください。\n\n"+detail,[{label:"OK",value:1,primary:true}])}
       done(true)};
   });
+}
+
+// 検証モード（動画の再現）: まだ見えていないカード＝山札＋FILEの裏向き（vfPool）。並びはレベル→名前
+function vfUnseen(p){return [...p.deck,...(p.vfPool||[])].sort((a,b)=>(C(a).lv||0)-(C(b).lv||0)||C(a).nm.localeCompare(C(b).nm,"ja"))}
+// 同じカードを1つの束に重ねて選ぶ画面（検証モード用）。束をタップすると1枚ずつ取り、上の「選んだ順」をタップで戻す。返り値は選んだ順のカード
+function chooseStack(title,body,cards,{max=1,okLabel="決定",outside=null,pre=[]}={}){
+  const groups=[];const byN=new Map();
+  for(const x of cards){let g=byN.get(x.n);if(!g){g={n:x.n,all:[]};byN.set(x.n,g);groups.push(g)}g.all.push(x)}
+  return modal((m,done)=>{
+    m.insertAdjacentHTML("beforeend",`<div class="mt">${esc(title)}</div>${body?`<div class="mb">${hl(body)}</div>`:""}<div class="vpick"><span class="meta">選んだ順:</span><div class="cards"></div></div>${outside?'<div class="row"><input class="vout" placeholder="🔍 デッキに無いカードを名前・番号で探す（例: 安室、D08003）" style="flex:1;min-width:0" aria-label="デッキに無いカードを名前か番号で探す"></div><div class="addres vres"></div>':""}<div class="cards vstacks"></div><div class="opts"></div>`);
+    m.classList.add("choosing");const sel=pre.filter(x=>cards.includes(x));const pickBox=m.querySelector(".vpick .cards"),box=m.querySelector(".vstacks");
+    const ok=document.createElement("button");ok.className="primary";
+    const upd=()=>{
+      pickBox.innerHTML="";sel.forEach((x,i)=>{const el=cardEl(x);el.classList.add("sel");el.insertAdjacentHTML("beforeend",`<span class="ordn">${i+1}</span>`);el.onclick=()=>{sel.splice(i,1);upd()};pickBox.appendChild(el)});
+      if(!sel.length)pickBox.innerHTML='<span class="meta">（まだありません）</span>';
+      box.innerHTML="";for(const g of groups){const left=g.all.filter(x=>!sel.includes(x));const el=cardEl(left[0]||g.all[0]);
+        el.classList.add("vstack");if(left.length>1)el.classList.add("multi");if(left.length>2)el.classList.add("multi3");if(!left.length)el.classList.add("ng");
+        el.insertAdjacentHTML("beforeend",`<span class="vcnt">×${left.length}</span>`);
+        el.onclick=()=>{if(!left.length||sel.length>=max)return;sel.push(left[0]);upd()};box.appendChild(el)}
+      ok.disabled=false;ok.textContent=`${okLabel}（${sel.length}/${max}）`};
+    ok.onclick=()=>done(sel.slice());m.querySelector(".opts").appendChild(ok);
+    const n=document.createElement("button");n.textContent="選ばない";n.onclick=()=>done([]);m.querySelector(".opts").appendChild(n);upd();
+    if(outside){const inp=m.querySelector(".vout"),res=m.querySelector(".vres"); // 名前で探して「デッキに無いカード」を入れる（呼び出し側が山札の1枚と差し替えて画面を開き直す）
+      inp.oninput=()=>{const q=inp.value.trim();res.innerHTML="";if(!q)return;const seen=new Set(),hit=[];
+        const nz=t=>t.normalize("NFKC").replace(/[\u3041-\u3096]/g,ch=>String.fromCharCode(ch.charCodeAt(0)+0x60)).replace(/[\s・＆&]/g,"").toLowerCase(); // ひらがなでもカタカナの名前に当たる
+        const qq=nz(q);let off=0;
+        for(const k of window.CARD_DB){if(k.t!=="キャラ"&&k.t!=="イベント"||seen.has(k.i)||!(nz(k.nm).includes(qq)||nz(k.n||"").includes(qq)))continue;seen.add(k.i);if(!canPlayColor(k,outside)){off++;continue}hit.push(k)}
+        if(!hit.length)res.innerHTML=`<div class="meta">見つかりません${off?`（色が合わないカードが${off}件あります。デッキの事件の色で使えるカードだけ出します）`:"（名前の一部（漢字かカタカナ）か、カード番号を入れてみてください）"}</div>`;
+        for(const k of hit.slice(0,12)){const b=document.createElement("button");b.textContent=`${k.t==="キャラ"?"Lv"+k.lv:"イベント"} ${k.nm}${k.ap!=null?" AP"+k.ap:""}（${k.c}）${k.n}`;b.title=(k.hr||k.f||"").slice(0,120);b.onclick=()=>done({outside:k,sel:sel.slice()});res.appendChild(b)}
+        if(hit.length>12)res.insertAdjacentHTML("beforeend",`<div class="meta">ほか${hit.length-12}件。名前をもう少し入力してください</div>`)}}
+  });
+}
+// まだ見えていないカードから選ぶ（デッキに無いカードを探して足せる）。足したカードは選んだ状態で開き直す
+async function pickUnseen(p,title,body,opt){
+  let pre=[];
+  for(;;){const r=await chooseStack(title,body,vfUnseen(p),{...opt,outside:p,pre});
+    if(!r||!r.outside)return r;
+    const x=vfAddOutside(p,r.outside,r.sel);pre=r.sel.filter(y=>p.deck.includes(y)||(p.vfPool||[]).includes(y));if(x&&pre.length<(opt.max||1))pre.push(x)}
+}
+// 山札の上に次に来るカードを選んで並べる（タップした順に上から。選ばない分はそのまま）
+async function verifyArrange(p,n,what){
+  if(!p.deck.length||n<1)return;
+  const pick=await pickUnseen(p,`【検証】${p.name}: ${what}`,`まだ見えていないカード（${p.deck.length+(p.vfPool||[]).length}枚）から、次に来るカードを選んでください（最大${n}枚）。タップした順に山札の上に並びます（同じカードは重ねてあり、×は残りの枚数）。選ばなかった分はランダムのままです。`,{max:n,okLabel:"この順で置く"});
+  if(!pick.length)return;
+  for(const x of pick)vfClaim(p,x,pick);
+  for(const x of pick)p.deck.splice(p.deck.indexOf(x),1);
+  p.deck.unshift(...pick);
+  const names=pick.map(x=>C(x).nm);
+  log(`[検証] ${p.name} の山札の上: ${names.join(" → ")}`,"n");
+  if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what,cards:names});
+}
+// ネクストヒントでFILEの架空のカードが手札に来たとき、中身を選ぶ（選ばなければランダム）
+async function verifyHint(p,x){
+  const [y]=await pickUnseen(p,`【検証】${p.name}: ネクストヒントで手札に来たカード`,`FILEの裏向きのカードの中身を、まだ見えていないカードから選んでください（選ばなければランダム）。`,{okLabel:"これにする"});
+  vfReveal(p,x,y||null);
+  if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:"ネクストヒント",cards:[C(x).nm],chosen:!!y});
+}
+// 手札・証拠のカード1枚を、まだ見えていないカード1枚と入れ替える（外したカードは取ったカードがあった山札の位置へ）
+async function verifySwap(p,zone,label){
+  if(!zone.length||!p.deck.length)return;
+  const [out]=await chooseCards(`【検証】${p.name}: ${label}から外すカード`,`まだ見えていないカードと入れ替える1枚を選んでください。`,zone.filter(x=>x!==p.partner&&!isVfDummy(x)),{min:0,max:1,okLabel:"次へ"});
+  if(!out)return;
+  const [inn]=await pickUnseen(p,`【検証】${p.name}: ${label}に入れるカード`,`${C(out).nm} の代わりに${label}に入れる1枚を選んでください。`,{okLabel:"入れ替える"});
+  if(!inn)return;
+  vfClaim(p,inn,[]);
+  const di=p.deck.indexOf(inn),zi=zone.indexOf(out);
+  resetMods(out);resetMods(inn);p.deck[di]=out;zone[zi]=inn;
+  log(`[検証] ${p.name} の${label}: ${C(out).nm} → ${C(inn).nm}（山札と入れ替え）`,"n");
+  if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:`入れ替え(${label})`,out:C(out).nm,cards:[C(inn).nm]});
+}
+// 検証モード（手札非公開）: 裏向きの手札をタップしたら、使うカードをまだ見えていないカードから選ぶ（選ばなければ裏向きのまま）
+async function verifyHand(p,x){
+  const [y]=await pickUnseen(p,`【検証】${p.name}: 手札から使うカード`,`動画で場に出たカードを、まだ見えていないカードから選んでください。選ぶと手札のこの1枚がそのカードになり、ふつうに使えます。`,{okLabel:"このカードにする"});
+  if(!y)return false;
+  vfReveal(p,x,y);log(`[検証] ${p.name} の手札の1枚は ${C(x).nm}`,"n");
+  if(G.rec&&G.rec.verify)G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:"手札から",cards:[C(x).nm]});
+  return true;
+}
+// 検証モード: 山札から公開して手札に加えたカード（サーチなど）。まだ見えていないカードから選んで手札へ（山札の枚数は1枚減る）
+async function verifyReveal(p){
+  const [y]=await pickUnseen(p,`【検証】${p.name}: 公開して手札に加えるカード`,`山札から公開して手札に加えたカードを選んでください（効果の画面で候補に無かったときなど）。`,{okLabel:"手札に加える"});
+  if(!y)return;
+  vfClaim(p,y,[]);p.deck.splice(p.deck.indexOf(y),1);y.st="a";p.hand.push(y);
+  log(`[検証] ${p.name} は山札から ${C(y).nm} を公開して手札に加えた`,"n");
+  if(G.rec&&G.rec.verify){G.rec.verify.picks.push({t:G.turnNo,who:p.idx,what:"公開して手札に",cards:[C(y).nm]});G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:C(y).nm,rev:1})}
+  if(!p.deck.length)checkDeck(p);
 }

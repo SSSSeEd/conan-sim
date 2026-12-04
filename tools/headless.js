@@ -10,8 +10,8 @@ const FILES=[...fs.readFileSync(path.join(ROOT,"index.html"),"utf8").matchAll(/<
 // 画面側（ui.js / dialogs.js / show.js）の関数のうち、ゲーム処理から呼ばれるもの
 const UI_STUB=`
 function render(){}function uiLog(){}function logCount(){return 0}function uiNewGame(){}function uiUndo(){}function showEndMenu(){}
-function toast(){}function cutin(){return Promise.resolve()}function revealCard(){return Promise.resolve()}
-async function showFx(){}async function showCpu(){}function clearAct(){if(G&&G.ui)G.ui.act=null}function pace(){return 0}
+function toast(){}function cutin(){return Promise.resolve()}function revealCard(){return Promise.resolve()}function showCards(){return Promise.resolve()}
+async function verifyArrange(){}async function verifyHint(p,x){vfReveal(p,x,null)}async function showFx(){}async function showCpu(){}function clearAct(){if(G&&G.ui)G.ui.act=null}function pace(){return 0}
 // 人の操作を待つ画面。CPU同士なら呼ばれないはず
 function needHuman(n){return ()=>{throw new Error(n+": 人の操作が必要な画面が呼ばれた")}}
 const ask=needHuman("ask"),chooseCards=needHuman("chooseCards"),orderCards=needHuman("orderCards");`;
@@ -40,6 +40,7 @@ async function play(w,cfg,{maxTurns=40}={}){
   let err=null;
   try{const st=w.startGame({names:["A","B"],cpu:true,cpu0:true,first:"rand",...cfg});if(st&&st.catch)st.catch(e=>{err=e});const g=w.__G();
     for(let t=0;!err&&!g.over&&g.turnNo<maxTurns&&t<200000;t++)await new Promise(r=>setImmediate(r));
+    for(let t=0;t<200;t++)await new Promise(r=>setImmediate(r)); // 決着後に残った非同期の処理を流し切る（次の試合の乱数を食わないように）
     if(err)throw err;
     return {winner,turns:g.turnNo,over:g.over}}
   finally{w.win=w0}}

@@ -32,9 +32,21 @@ DEF["1171"]={ // 灰原哀 B11003
       run:async(p,x)=>{millSelf(p,3);x.lvT-=4;log(`　${C(x).nm} をターン終了時までレベル－4`,"n");return true},
       aiCan:p=>p.deck.length>12&&p.hand.some(y=>lvOf(y)<=p.file.length+4)},
     {label:"スリープ: レベル4の［少年探偵団］をAP＋2000",can:(p,x)=>x.st==="a"&&p.field.some(isKomae),
-      run:async(p,x)=>{const [y]=await pickCards(p,"AP＋2000するキャラ","",p.field.filter(isKomae),{min:1,max:1,ai:c=>c.slice().sort((a,b)=>apOf(b)-apOf(a))});
-        if(!y)return false;sleepCost(x);apTurn(y,2000);return true},
-      aiCan:(p,x)=>false}]};
+      run:async(p,x)=>{const k=haiPlan(p,x);const [y]=await pickCards(p,"AP＋2000するキャラ","",p.field.filter(isKomae),{min:1,max:1,ai:c=>k&&c.includes(k.a)?[k.a]:c.slice().sort((a,b)=>apOf(b)-apOf(a))});
+        if(!y)return false;sleepCost(x);apTurn(y,2000);if(k&&y===k.a)p.haiAtk={t:G.turnNo,a:k.a,y:k.y};return true},
+      aiCan:(p,x)=>!!haiPlan(p,x)}]};
+// hai8（CPU、SeEd 11/26）: 8灰原のAP＋2000は「登場したターン（どうせ推理できない）」「手札にAP＋のカットインが無いとき」「相手が次の手番で勝ちそうで除去が足りないとき」に使う。
+//   どの場合も、AP＋2000で初めて勝てる相手（スリープ中、取る価値のある相手）に、アクションできるLv4の探偵団がいるときだけ。返り値 {a:AP＋するキャラ, y:相手}
+function haiPlan(p,x){
+  if(!ai2(p,"hai8")||!myTurn(p)||x.st!=="a")return null;
+  const o=opp(p),worth=y=>lpOf(y)>=2||strongChar(y)||lvOf(y)>=6;
+  const why=x.fresh||!p.hand.some(c=>cutinAp(c,p)!=null)||(threatNext(p,o)||{}).lethal;if(!why)return null;
+  for(const y of o.field.filter(y=>y.st!=="a"&&!FX.noTarget(p,y)&&worth(y)).sort((a,b)=>lpOf(b)-lpOf(a)||lvOf(b)-lvOf(a))){
+    const as=p.field.filter(a=>a!==x&&isKomae(a)&&canAct(a,p,"chara",y));
+    if(as.some(a=>apOf(a)>=apOf(y)))continue; // AP＋が無くても勝てる
+    const a=as.filter(a=>apOf(a)+2000>=apOf(y)).sort((a,b)=>lpOf(a)-lpOf(b)||apOf(b)-apOf(a))[0];
+    if(a)return {a,y}}
+  return null}
 DEF["1182"]={ // 毛利小五郎 B11014
   enter:async p=>{await enterFromRmS(p,y=>lvOf(y)<=4&&(exactName("妃英理")(y)||hasTrait(y,"毛利探偵事務所")),"スリープ状態で登場させるキャラ")}};
 DEF["1186"]={ // 大岡紅葉 B11019
@@ -53,9 +65,11 @@ DEF["1197"]={ // 怪盗キッド B11031
   abilities:[
     {label:"手札を1枚リムーブ: アクティブにしてAP－2000、キャラを1枚スリープ",turn1:true,
       can:(p,x)=>condOk("事件探偵VS怪盗",p)&&evTot(p)>=5&&p.hand.length>=1,
+      why:p=>!condOk("事件探偵VS怪盗",p)?`自分の事件が［探偵VS怪盗］でない（${C(p.caseC).nm}）`:evTot(p)<5?`お互いの証拠が合わせて${evTot(p)}つ（自分${p.ev.length}・相手${opp(p).ev.length}）。5つ以上必要`:!p.hand.length?"手札がない":"",
       run:async(p,x)=>{await discard(p,1);activateC(x);apTurn(x,-2000);const t=await chooseChar(p,"スリープさせるキャラ",y=>y.st==="a"&&y!==x);if(t)sleepC(t);return true},
       aiCan:(p,x)=>x.st==="s"&&p.hand.length>=2},
-    {label:"スリープ: 相手のスリープ状態のキャラとコンタクト",can:(p,x)=>x.st==="a"&&!x.fresh&&opp(p).field.some(y=>y.st==="s"),
+    {label:"スリープ: 相手のスリープ状態のキャラとコンタクト",can:(p,x)=>x.st==="a"&&opp(p).field.some(y=>y.st==="s"),
+      why:(p,x)=>x.st!=="a"?"このキャラがアクティブでない（スリープのコストを払えない）":!opp(p).field.some(y=>y.st==="s")?"相手の現場にスリープ状態のキャラがいない":"",
       run:async(p,x)=>{const t=await chooseChar(p,"コンタクトする相手のキャラ（スリープ状態）",y=>isOpp(p,y)&&y.st==="s");if(!t)return false;
         sleepCost(x);log(`　${C(x).nm} と ${C(t).nm} のコンタクトが発生`);await contact(p,x,t);return true},
       aiCan:(p,x)=>opp(p).field.some(y=>y.st==="s"&&apOf(y)<=apOf(x))}]};
@@ -294,9 +308,15 @@ const fileRush=k=>async(p,x)=>{if(condOk("FILE5",p))giveKw(x,k)}; // 【FILE5】
 DEF["1175"]={ // 吉田歩美 B11007
   enter:fileRush("突撃"),
   disguise:async(p,x)=>{if(!myTurn(p)||komaeN(p)<3)return;
-    await rmChar(p,y=>y.st==="s"&&lvOf(y)<=7,"リムーブするスリープ状態のキャラ（レベル7以下）");drawN(p,1)}};
-DEF["1176"]={enter:fileRush("突撃［キャラ］"),cutin:komaeCut(l=>l>=8,"レベル8以上")}; // 小嶋元太 B11008
-DEF["1177"]={enter:fileRush("突撃［キャラ］"),cutin:komaeCut(l=>l<=7,"レベル7以下")}; // 円谷光彦 B11009
+    await rmChar(p,y=>y.st==="s"&&lvOf(y)<=7,"リムーブするスリープ状態のキャラ（レベル7以下）");drawN(p,1)},
+  // dgKill: CPU用。コンタクト中の自分のキャラ mine をこのキャラに変装したら、変装時の除去が働くか（入れ替えた後の現場でLv4の名前違いが3種以上、相手にスリープ中のLv7以下）。cpu.js cpuContact0、フラグ dgKill
+  dgKill:(p,mine)=>{if(!myTurn(p))return false;
+    const ns=new Set(p.field.filter(y=>y!==mine&&isKomae(y)).map(nameOf));ns.add("吉田歩美");
+    return ns.size>=3&&opp(p).field.some(y=>y.st==="s"&&lvOf(y)<=7&&!immune(p,y))}};
+// ciKill: CPU用。このカットインで相手のコンタクト中のキャラ y をリムーブできるか（cpu.js cpuContact0、フラグ ci2）
+const komaeKill=lim=>(p,y)=>myTurn(p)&&komaeN(p)>=2&&lim(lvOf(y));
+DEF["1176"]={enter:fileRush("突撃［キャラ］"),cutin:komaeCut(l=>l>=8,"レベル8以上"),ciKill:komaeKill(l=>l>=8)}; // 小嶋元太 B11008
+DEF["1177"]={enter:fileRush("突撃［キャラ］"),cutin:komaeCut(l=>l<=7,"レベル7以下"),ciKill:komaeKill(l=>l<=7)}; // 円谷光彦 B11009
 DEF["1192"]={ // 服部静華 B11025（カットインの条件タグは本体が見る）
   enter:async p=>{if(!condOk("事件緑＆赤",p)||p.solved)return;const f=y=>hasColor(y,"緑")||hasColor(y,"赤");
     if(!p.hand.some(f)||!await yes(p,"服部静華","手札の【緑】か【赤】のカードを1枚リムーブして、カードを2枚引きますか？",()=>p.hand.length>=2))return;

@@ -1,8 +1,9 @@
 "use strict";
-// ================= 下部タブ（対戦／デッキ／記録／フィードバック） =================
+// ================= 下部タブ（対戦／デッキ／記録／検証／フィードバック） =================
 const TABS=[["play","対戦",'<path d="M5 19 19 5M14 5h5v5M5 5l14 14"/>'],
   ["decks","デッキ",'<rect x="4" y="7" width="11" height="14" rx="2"/><path d="M9 4h8a2 2 0 0 1 2 2v11"/>'],
   ["rec","記録",'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
+  ["vf","検証",'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>'],
   ["fb","フィードバック",'<path d="M4 5h16v11H9l-5 4z"/>']];
 function curTab(){let t="play";try{t=localStorage.getItem("conan-sim-tab")||"play"}catch(e){}return TABS.some(x=>x[0]===t)?t:"play"}
 function showTab(t){
@@ -21,7 +22,6 @@ function showSetup(){document.documentElement.classList.remove("spectate");
   const tab=curTab();
   S.innerHTML=`<div class="tabp" data-tab="play"><div><h1 style="font-size:24px">コナンTCG 卓上シミュレータ</h1>
    <div class="hint">ルールマニュアル Ver.2.5 準拠の進行（オート・手札の使用・ネクストヒント・推理・アクション・ガード・コンタクト・ミスリード・ヒラメキ・リフレッシュ・事件解決）を自動で処理します。カード個別の効果は表示のみで、右パネルの手動操作で処理します。収録カード ${window.CARD_DB.length} 枚。</div></div>
-   ${resumeBox()}
    <div class="cols">
     ${[0,1].map(i=>`<div class="box"><b>${i===0?"あなた（下側）":"相手（上側）"}</b>
       <div class="row"><input id="nm${i}" value="${esc(saved["nm"+i]||(i?"相手":"あなた"))}" size="10" aria-label="名前">
@@ -41,6 +41,7 @@ function showSetup(){document.documentElement.classList.remove("spectate");
    </div>
    <div class="tabp" data-tab="decks"><h2>デッキ</h2><div class="box" id="myBox"></div><div class="box" id="fillBox"></div></div>
    <div class="tabp" data-tab="rec"><h2>記録</h2><div class="box" id="recBox"></div></div>
+   <div class="tabp" data-tab="vf"><h2>検証（動画の再現）</h2><div class="box" id="vfBox"></div></div>
    <div class="tabp" data-tab="fb"><h2>フィードバック</h2><div class="box"><b>アプリへの改善点・CPUへの要望</b>
     <div class="hint">気づいたことを書いて送ると、GitHubのIssueとして届きます（対戦後の画面からも書けます）。</div>
     <div class="row"><button class="primary" id="fbTop">フィードバックを書く</button></div></div>
@@ -49,8 +50,6 @@ function showSetup(){document.documentElement.classList.remove("spectate");
     <div class="row"><button id="recFb" class="primary">この端末の記録でフィードバック</button><button id="recImp">記録JSONを読み込んでフィードバック</button></div></div></div>`;
   showTab(tab);
   renderRecords();renderMyDecks();renderFill();
-  const rs=document.getElementById("resume");if(rs)rs.onclick=()=>{const v=loadSave();if(v)resumeGame(v);else showSetup()};
-  const rd=document.getElementById("resumeDel");if(rd)rd.onclick=async()=>{if(await ask("途中の対戦を消しますか？","元に戻せません。",[{label:"消す",value:true},{label:"やめる",value:false,primary:true}])){clearSave();showSetup()}};
   const isCpu=i=>document.getElementById("cpu"+i).checked;
   const preview=(i,d)=>{const B=document.getElementById("dpv"+i);B.innerHTML="";
     if(!d.partner||!d.caseN)return;
@@ -71,34 +70,32 @@ function showSetup(){document.documentElement.classList.remove("spectate");
         const c=S.querySelectorAll(".topOnly")[j];if(c)c.checked=e.target.checked}};
     document.getElementById("cpu"+i).onchange=()=>{const ps=document.getElementById("ps"+i),v=ps.value;ps.innerHTML=deckOptions(i,isCpu(i));
       if([...ps.options].some(o=>o.value===v))ps.value=v;chk(i)};
-    S.querySelector(`[data-r="${i}"]`).onclick=()=>{const c=[];for(const [,g,arr] of deckGroups())if(g!=="m")arr.forEach((d,k)=>{const r=deckRank(d);if(r!==null&&r<DECK_TOP_N&&(!isCpu(i)||cpuReady(parseDeckText(d.text))))c.push(g+":"+k)});
+    S.querySelector(`[data-r="${i}"]`).onclick=()=>{const c=[],gs=deckGroups(),envSet=new Set(gs.find(x=>x[1]==="v")[2]);for(const [,g,arr] of gs)if(g!=="m")arr.forEach((d,k)=>{if((g==="p"||g==="e")&&envSet.has(d))return;const r=deckRank(d);if(r!==null&&r<DECK_TOP_N&&(!isCpu(i)||cpuReady(parseDeckText(d.text))))c.push(g+":"+k)});
       if(!c.length)return;const ps=document.getElementById("ps"+i),v=c[Math.floor(Math.random()*c.length)];if(![...ps.options].some(o=>o.value===v))ps.innerHTML=deckOptions(i,isCpu(i));ps.value=v;ps.onchange()};
     S.querySelector(`[data-f="${i}"]`).onclick=async()=>{const id=shareIdOf(document.getElementById("sh"+i).value);const m=document.getElementById("dm"+i);
       m.className="dmsg";m.textContent="読込中…";try{const r=await fetchShareDeck(id);ta.value=r.text;chk(i);m.textContent+=`（${r.name}）`}catch(e){m.className="dmsg bad";m.textContent="読み込めませんでした（"+e.message+"）。リストを貼り付けてください。"}};
   }
   document.getElementById("fbTop").onclick=()=>feedbackPage(null);
-  document.getElementById("go").onclick=()=>{
+  const go=verify=>{
     const a=chk(0),b=chk(1);
     if(!a.d.partner||!a.d.caseN||!b.d.partner||!b.d.caseN||a.d.main.length<10||b.d.main.length<10){toast("デッキを確認してください");return}
-    if([a,b].some((x,i)=>isCpu(i)&&!cpuReady(x.d))){toast("CPUのデッキは効果がすべて自動のものにしてください");return}
+    if(!verify&&[a,b].some((x,i)=>isCpu(i)&&!cpuReady(x.d))){toast("CPUのデッキは効果がすべて自動のものにしてください");return}
     const cfg={decks:[a.d,b.d],names:[document.getElementById("nm0").value||"あなた",document.getElementById("nm1").value||"相手"],cpu:document.getElementById("cpu1").checked,cpu0:document.getElementById("cpu0").checked,first:document.getElementById("first").value};
+    if(verify){cfg.verify=true;cfg.cpu=false;cfg.cpu0=false;cfg.note=verify.note;cfg.first=verify.first;cfg.vfHidden=!!verify.hidden}
     try{localStorage.setItem("conan-sim-setup",JSON.stringify({nm0:cfg.names[0],nm1:cfg.names[1],dk0:document.getElementById("dk0").value,dk1:document.getElementById("dk1").value,cpu1:cfg.cpu}))}catch(e){}
     startGame(cfg);
   };
+  document.getElementById("go").onclick=()=>go(null);
+  renderVerify(go);
 }
 // デッキ一覧。CPUが操作する席には、効果がすべて自動で処理されるデッキだけ出す
 function deckOptions(i,cpuOnly){
   const top=deckTopOnly(); // 勝率上位のデッキだけ（プリセット・環境デッキ。マイデッキは常に全部）。上位のときは勝率の高い順
-  return deckGroups().map(([lab,g,a])=>{let o=a.map((d,k)=>[d,k]).filter(([d])=>!cpuOnly||cpuReady(parseDeckText(d.text)));
-    if(top&&g!=="m"){o=o.filter(([d])=>{const r=deckRank(d);return r!==null&&r<DECK_TOP_N}).sort((x,y)=>DECK_WR[y[0].name]-DECK_WR[x[0].name])}
-    return o.length?`<optgroup label="${esc(lab)}${top&&g!=="m"?"（勝率上位"+DECK_TOP_N+"）":""}">${o.map(([d,k])=>`<option value="${g}:${k}" ${g==="p"&&k===(i?1:0)?"selected":""}>${esc(d.name)}${d.name in DECK_WR?`（勝率${DECK_WR[d.name]}%）`:""}</option>`).join("")}</optgroup>`:""}).join("")}
-// 途中の対戦（接続切れ・リロードで中断したもの）
-function saveLabel(s){const m=s.meta,d=new Date(s.at);
-  return `${m.turnNo}ターン目（${m.turnName}の番）・${m.names[0]}（${m.decks[0]}） vs ${m.names[1]}（${m.decks[1]}）・${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
-function resumeBox(){const s=loadSave();if(!s)return "";
-  return `<div class="box"><b>途中の対戦があります</b><div class="hint">${esc(saveLabel(s))}</div>
-   <div class="row"><button class="primary" id="resume">続きから</button><button id="resumeDel">消す</button></div>
-   <div class="hint">新しく対戦を始めると、この対戦は消えます。</div></div>`}
+  const gs=deckGroups(),envSet=new Set(gs.find(x=>x[1]==="v")[2]); // 環境デッキ分類に入れたものは、プリセット・noteの欄には出さない
+  return gs.map(([lab,g,a])=>{let o=a.map((d,k)=>[d,k]).filter(([d])=>!cpuOnly||cpuReady(parseDeckText(d.text)));
+    if(g==="p"||g==="e")o=o.filter(([d])=>!envSet.has(d));
+    if(top&&g!=="m"&&g!=="v"){o=o.filter(([d])=>{const r=deckRank(d);return r!==null&&r<DECK_TOP_N}).sort((x,y)=>DECK_WR[y[0].name]-DECK_WR[x[0].name])}
+    return o.length?`<optgroup label="${esc(lab)}${top&&g!=="m"&&g!=="v"?"（勝率上位"+DECK_TOP_N+"）":""}">${o.map(([d,k])=>`<option value="${g}:${k}" ${g==="p"&&k===(i?1:0)?"selected":""}>${esc(d.name)}${d.name in DECK_WR?`（勝率${DECK_WR[d.name]}%）`:""}</option>`).join("")}</optgroup>`:""}).join("")}
 function renderMyDecks(){
   const B=document.getElementById("myBox");if(!B)return;const my=loadMyDecks(),up=loadUserPresets();
   B.innerHTML=`<b>デッキ登録（マイデッキ ${my.length}個）</b>
@@ -112,8 +109,10 @@ function renderMyDecks(){
     if(!id){m.className="dmsg bad";m.textContent="リンクを貼ってください";return}
     m.className="dmsg";m.textContent="読込中…";
     try{const r=await fetchShareDeck(id);const d=parseDeckText(r.text);const w=[...d.errors,...validateDeck(d)];
-      const a=loadMyDecks();a.push({name:`${r.name||"デッキ"}（${id}）`,text:r.text,id});saveMyDecks(a);
-      m.className=w.length?"dmsg bad":"dmsg good";m.textContent=`登録しました: ${r.name}${w.length?"\n注意: "+w.join(" / "):""}`;
+      const nm=await askText("デッキを登録","事件・パートナー・主力カードと日付から付けた名前です。直して決定してください。",autoDeckName(d,takenDeckNames()));
+      if(nm===null){m.className="dmsg";m.textContent="登録をやめました";return}
+      const a=loadMyDecks();a.push({name:nm,text:r.text,id});saveMyDecks(a);
+      m.className=w.length?"dmsg bad":"dmsg good";m.textContent=`登録しました: ${nm}${w.length?"\n注意: "+w.join(" / "):""}`;
       const keep=m.textContent,cls=m.className;showSetup();const m2=document.getElementById("myMsg");m2.textContent=keep;m2.className=cls}
     catch(e){m.className="dmsg bad";m.textContent="読み込めませんでした（"+e.message+"）"}};
   document.getElementById("myLast").onclick=async()=>{const m=document.getElementById("myMsg");
@@ -121,7 +120,7 @@ function renderMyDecks(){
     const d=parseDeckText(sv.dk0||"");if(!sv.dk0||d.errors.length||!d.partner||!d.caseN){m.className="dmsg bad";m.textContent="最後に使ったデッキがありません（一度「対戦開始」すると記録されます）";return}
     const key=t=>deckToText(parseDeckText(t));
     const hit=deckGroups().flatMap(g=>g[2]).find(x=>key(x.text)===key(sv.dk0)); // 同じ中身の登録済み・プリセットがあればその名前
-    const nm=await askText("最後に使ったデッキを登録","デッキの名前を入力してください。",hit?hit.name:`${C({n:d.partner}).nm}のデッキ`);
+    const nm=await askText("最後に使ったデッキを登録","デッキの名前を入力してください。",hit?hit.name:autoDeckName(d,takenDeckNames()));
     if(nm===null)return;
     const a=loadMyDecks();a.push({name:nm,text:deckToText(d)});saveMyDecks(a);showSetup();const m2=document.getElementById("myMsg");m2.className="dmsg good";m2.textContent=`登録しました: ${nm}`};
   B.querySelectorAll("[data-mypre]").forEach(b=>b.onclick=()=>{const d=loadMyDecks()[+b.dataset.mypre];if(!d)return;const m=document.getElementById("myMsg");
@@ -197,7 +196,7 @@ function renderFill(){
       L.appendChild(r)}}
   const addIn=document.getElementById("fillAdd"),addRes=document.getElementById("fillAddRes");
   addIn.oninput=()=>{const q=addIn.value.trim();addRes.innerHTML="";if(!q)return;
-    const seen=new Set(),hit=[];for(const k of window.CARD_DB){if(k.t!=="キャラ"&&k.t!=="イベント")continue;if(BANNED.includes(k.i)||seen.has(k.i)||!k.nm.includes(q))continue;seen.add(k.i);hit.push(DB[rep[k.i]||k.n]||k)}
+    const seen=new Set(),hit=[];for(const k of window.CARD_DB){if(k.t!=="キャラ"&&k.t!=="イベント")continue;if(BANNED.includes(k.i)||seen.has(k.i)||!(k.nm.includes(q)||(k.n||"").toUpperCase().includes(q.toUpperCase())))continue;seen.add(k.i);hit.push(DB[rep[k.i]||k.n]||k)}
     hit.sort((a,b)=>(b.t==="キャラ"?b.lv||0:-1)-(a.t==="キャラ"?a.lv||0:-1));
     for(const k of hit.slice(0,12)){const b=document.createElement("button");b.textContent=`${k.t==="キャラ"?"Lv"+k.lv:"イベント"} ${k.nm}（${k.c}）${isCulprit(k)?"・犯人":""}`;
       b.onclick=()=>{const c=counts(),mx=LIMIT1.includes(k.i)?1:3;c[k.i]=Math.min(mx,(c[k.i]||0)+1);write(c)};addRes.appendChild(b)}
@@ -221,14 +220,14 @@ function renderFill(){
     m.textContent=[...w,...r.warns,`補った${r.main.length-d.main.length}枚: `+r.why.map(x=>`${C({n:x.n}).nm}×${x.k}（${x.why}）`).join("、")].join("\n")};
   const okDeck=()=>{const d=parseDeckText(ta.value);if(d.errors.length||!d.partner||!d.caseN||!d.main.length){m.className="dmsg bad";m.textContent=d.errors.join("\n")||"先に「40枚に補完」を押してください（パートナーが決まります）";return null}return d};
   document.getElementById("fillReg").onclick=async()=>{const d=okDeck();if(!d)return;
-    const nm=await askText("マイデッキに登録","デッキの名前を入力してください。",`${C({n:d.partner}).nm}の補完デッキ`);if(nm===null)return;
+    const nm=await askText("マイデッキに登録","デッキの名前を入力してください。",autoDeckName(d,takenDeckNames()));if(nm===null)return;
     const a=loadMyDecks();a.push({name:nm,text:deckToText(d)});saveMyDecks(a);showSetup();const m2=document.getElementById("fillMsg");m2.className="dmsg good";m2.textContent=`マイデッキに登録しました: ${nm}`};
   for(const i of [0,1])document.getElementById("fillSet"+i).onclick=()=>{if(!okDeck())return;
     const keep=ta.value;showSetup();const dk=document.getElementById("dk"+i);dk.value=keep;dk.oninput();showTab("play");scrollTo(0,0);toast(i?"相手のデッキにセットしました":"あなたのデッキにセットしました")};
 }
 function renderRecords(){
   const B=document.getElementById("recBox");if(!B)return;
-  const all=loadRecords();
+  const all=loadRecords(),dls=dlLoad();
   const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`};
   B.innerHTML=`<b>対戦記録（${all.length}件・端末に保存）</b>
    <div class="hint">対戦が終わるたびに、行動・その時に選べた選択肢・ログを自動で保存します（最新${REC_MAX}件）。「記録からフィードバック」で使われなかったカードや使い残しなどの傾向が見られます（書き出したJSONを読み込んでも同じです）。</div>
@@ -236,7 +235,11 @@ function renderRecords(){
      return `<button class="rec" data-i="${all.length-1-i}"><span class="${me===null?"":r.winner===me?"rw":"rl"}">${res}</span>${r.feedback&&(r.feedback.app||r.feedback.cpu)?" ✎":""} ${fmt(r.start)}・${r.turns}T・${esc(r.decks[0])} vs ${esc(r.decks[1])}</button>`}).join("")||'<div class="meta">まだありません</div>'}</div>
    <div class="row"><button id="recExp" ${all.length?"":"disabled"}>全記録を書き出す（JSON）</button><button id="recClr" ${all.length?"":"disabled"}>全部消す</button></div>
    <div class="row"><button id="recCp" ${all.length?"":"disabled"}>全記録を圧縮コピー（ログなし・10戦ずつ）</button></div>
-   <div class="hint">ログが長くてコピーできないときは、対戦記録を開いて「圧縮コピー」を使ってください（人には読めない短い形です）。</div>`;
+   <div class="hint">ログが長くてコピーできないときは、対戦記録を開いて「圧縮コピー」を使ってください（人には読めない短い形です）。</div>
+   <hr><b>詳しい対戦ログ（直近${DLOG_MAX}戦だけ・端末に保存）</b>
+   <div class="hint">CPUと対戦して1ターンごとの考えをメモし、終わったらここのログを貼って人との違いを分析する用です。通常のログに、両者の手札の中身・ドローで引いたカード・選択場面の候補と選んだ札・ガードとカットインの判断材料・探索の点数が入ります。${DLOG_MAX}戦を超えると古いものから自動で消えます。圧縮コピーとは別です。</div>
+   <div class="reclist">${dls.slice().reverse().map((r,i)=>`<button class="drec" data-d="${dls.length-1-i}">${fmt(r.start)}・${r.turns}T・${esc(r.names[0])} vs ${esc(r.names[1])}（${esc(r.decks[0])} / ${esc(r.decks[1])}）・${esc(r.names[r.winner]??"未決着")} 勝利</button>`).join("")||'<div class="meta">まだありません（対戦が終わると残ります）</div>'}</div>`;
+  B.querySelectorAll("[data-d]").forEach(e=>e.onclick=()=>dlogMenu(dls[+e.dataset.d]));
   B.querySelectorAll(".rec").forEach(e=>e.onclick=()=>{const r=all[+e.dataset.i];
     const sum=`${r.names[0]}（${r.decks[0]}） vs ${r.names[1]}（${r.decks[1]}）\n先攻: ${r.names[r.first]}／${r.turns}ターン／${r.names[r.winner]} の勝利（${r.why}）\n記録した行動: ${r.acts.length}回\n\n`;
     const fbt=r.feedback&&(r.feedback.app||r.feedback.cpu)?`【フィードバック】\n${r.feedback.app?"改善点: "+r.feedback.app+"\n":""}${r.feedback.cpu?"CPUへ: "+r.feedback.cpu+"\n":""}\n`:"";
@@ -289,4 +292,30 @@ for(const ev of ["click","dblclick","contextmenu","pointerdown","mousedown"])doc
 document.addEventListener("keydown",e=>{if(!spectating()||specOk(e.target))return;if(/^(Arrow|Page|Home|End| )/.test(e.key)&&!e.target.closest("button"))return;e.stopImmediatePropagation();e.preventDefault()},true);
 applyCompact();window.addEventListener("resize",()=>{applyCompact();if(G)render()});
 showSetup();
-{const s=loadSave();if(s)ask("前回の対戦が途中です",saveLabel(s),[{label:"続きから",value:true,primary:true},{label:"ニューゲーム",value:false}]).then(v=>{if(v)resumeGame(s)})}
+try{localStorage.removeItem("conan-sim-save")}catch(e){} // 旧版の中断データを片付ける
+
+// ================= 検証タブ（手札公開の対戦動画を再現する） =================
+// 2人とも手で操作し、初手・マリガン・毎ターンのドローとFILEで「山札から次に来るカード」を選べる（engine.js の verifyArrange 呼び出し）。
+// 選んだカードと実際に山札から出た順は記録の verify に自動で残り、ここから検証データ（JSON）として書き出せる。
+function verifyRecords(){const a=loadRecords().filter(r=>r.verify);let cur=null;try{cur=JSON.parse(localStorage.getItem(VF_CUR)||"null")}catch(e){}if(cur)a.push({...cur,unfinished:true});return a}
+function saveJson(obj,name){const blob=new Blob([JSON.stringify(obj,null,1)],{type:"application/json"});
+  try{const f=new File([blob],name,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia("(pointer:coarse)").matches)return navigator.share({files:[f],title:name}).catch(()=>{})}catch(e){}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function renderVerify(go){
+  const B=document.getElementById("vfBox");if(!B)return;
+  const all=verifyRecords();const fmt=s=>s?new Date(s).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  const deckNm=i=>{const t=document.getElementById("dk"+i);if(!t)return"?";const d=parseDeckText(t.value);try{return deckLabel(d)}catch(e){return"?"}};
+  B.innerHTML=`<div class="hint">手札公開の対戦動画を、2人分を自分で操作して再現するモードです。初手・マリガン・毎ターンのドローで、山札（まだ見えていないカード）から次に来るカードを選べます（選ばなければランダム）。効果で引くときは、デッキの枚数をタップ→「【検証】次に来るカードを選ぶ…」。山札から公開して手札に加えたカード（効果の候補に無いとき）は「【検証】公開して手札に加える…」。デッキは下の欄で選べます（マイデッキ・基本デッキ。「対戦」タブの選択と同じ）。デッキが公開されていない動画は、近いデッキで始め、デッキに無いカードが出たらカードを選ぶ画面の上の「🔍 デッキに無いカードを名前・番号で探す」から入れます（山札のまだ見えていない1枚とランダムに差し替え、記録に残ります）。手札が見えない動画では手札も裏向きになり、場に出すときや公開されたときに手札をタップして中身を選びます。FILEには中身を決めない裏向きのカードが置かれ（山札の枚数はふつうに減ります）、ネクストヒントで手札に来たときに中身を選べます。手札・証拠のカードを入れ替えたいときは、デッキ・証拠の枚数をタップ→「【検証】…山札と入れ替える…」。<br>選んだカードと実際に出た順は自動で記録され、下の「検証データを書き出す」でまとめてファイルにできます。CPU・通常の対戦には影響しません。</div>
+   ${[0,1].map(i=>`<div class="row"><span>${i?"上側":"下側"}: <b>${esc(deckNm(i))}</b></span><select class="vdk" data-i="${i}" aria-label="${i?"上側":"下側"}のデッキ" style="flex:1;min-width:0"><option value="">デッキを変える…（マイデッキ・基本デッキ）</option>${deckOptions(i,false).replace(/ selected/g,"")}</select></div>`).join("")}
+   <div class="row"><input id="vnote" placeholder="再現元メモ（動画URL・時刻・プレイヤー名など）" style="flex:1;min-width:0" aria-label="再現元メモ"></div>
+   <div class="row"><label title="手札が映らない動画用。ドローした手札も中身を決めない裏向きになり、場に出すときに手札をタップして中身を選びます"><input type="checkbox" id="vhid"> 手札が見えない動画（手札は使うときに選ぶ）</label></div>
+   <div class="row"><label>先攻: <select id="vfirst"><option value="0">下側</option><option value="1">上側</option></select></label>
+    <button class="primary" id="vgo" style="font-size:14px;padding:8px 18px">検証モードで開始</button></div>
+   <b>検証データ（${all.length}件）</b>
+   <div class="reclist">${all.slice().reverse().map(r=>`<div class="meta">${r.unfinished?"（途中）":""}${fmt(r.start)}・${r.turns||r.verify.seq.slice(-1).map(e=>e.t)[0]||0}T・${esc(r.decks[0])} vs ${esc(r.decks[1])}${r.verify.note?"・"+esc(r.verify.note):""}</div>`).join("")||'<div class="meta">まだありません</div>'}</div>
+   <div class="row"><button class="primary" id="vexp" ${all.length?"":"disabled"}>検証データを書き出す（JSON）</button><button id="vclr" ${all.some(r=>r.unfinished)?"":"disabled"}>途中の検証を消す</button></div>`;
+  B.querySelectorAll(".vdk").forEach(e=>e.onchange=()=>{const i=e.dataset.i,ps=document.getElementById("ps"+i);if(!e.value||!ps)return;ps.value=e.value;const b=document.querySelector(`[data-s="${i}"]`);if(b)b.click();renderVerify(go)}); // 対戦タブのデッキ欄と同じものを変える
+  document.getElementById("vgo").onclick=()=>go({note:document.getElementById("vnote").value.trim(),first:document.getElementById("vfirst").value,hidden:document.getElementById("vhid").checked});
+  document.getElementById("vexp").onclick=()=>saveJson({kind:"conan-sim-verify",v:1,exported:new Date().toISOString(),games:verifyRecords()},`conan-sim-verify-${new Date().toISOString().slice(0,10)}.json`);
+  document.getElementById("vclr").onclick=()=>{try{localStorage.removeItem(VF_CUR)}catch(e){}renderVerify(go)};
+}

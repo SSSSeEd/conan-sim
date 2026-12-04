@@ -28,23 +28,52 @@ const faceDownSet=x=>(x.set||[]).filter(s=>!s.up);
 const aiScoreTarget=(p,x,how)=>(isOpp(p,x)?1000:-1000)+(how&&window.aiTgtScore?aiTgtScore(p,x,how):lvOf(x)*10+apOf(x)/1000);
 const tgtHow=t=>/スタン/.test(t||"")?"st":/デッキの下/.test(t||"")?"bt":/リムーブ/.test(t||"")?"rm":null; // chooseChar の title から除去の種類を読む
 const aiBestTargets=(p,n=1,how)=>cs=>cs.slice().sort((a,b)=>aiScoreTarget(p,b,how)-aiScoreTarget(p,a,how)).filter(x=>isOpp(p,x)).slice(0,n);
-const aiCardValue=(p,x)=>{const c=C(x);let v=lvOf(x);if(c.ci)v+=2;if(c.t==="キャラ"&&lvOf(x)<=p.file.length+2)v+=3;if(!canPlayColor(c,p))v-=5;return v};
+const aiCardValue=(p,x)=>{const c=C(x);let v=lvOf(x);if(c.ci)v+=2;if(c.t==="キャラ"&&lvOf(x)<=p.file.length+2)v+=3;if(!canPlayColor(c,p))v-=5;
+  if(typeof ai2==="function"&&ai2(p,"val2"))v+=aiCardValue2(p,x,c);return v};
+// val2（段階⑥）: 人間の捨て方に寄せる足し引き。SeEd「被りを捨て名前違いを残す」（実況 11/22 T4）・人と差の表 2-3 の a/b/c
+//   a 同名が手札に（自分以外で）1枚以上あれば −1（初版の −3 は 4000戦 48.9%（47.9〜49.8）で悪化。同じくらいの価値の札の間で被りを先に捨てる「決め手」にとどめる。拾うときは別の名前を優先。どちらか1枚が先に捨てられ、残った1枚は元の点に戻る）
+//   b 当分出せない重いキャラ（レベルがFILE＋3を超える、解決編の前）は、超えた分だけ −（今は使えないものを抱えない）
+//   c 今の事件の色で使えるイベント（除去・ドローなど）は ＋2（レベルが低いだけで真っ先に捨てない）
+//   d 変装を持つキャラは ＋2（カットインと同じく、コンタクトで使える。変装 disg がオンのとき）
+// 重いカードを捨ててよい場面（SeEd 11/25「基本捨てるけど、キーカードや、解決編に入る3ターン目以降に先に仕掛けたいとき、相手が仕掛けてきそうなら捨てずに持っとく」）:
+//   自分の2ターン目まで・キーカードでない（デッキ別CPUの deckHook "key"）・相手が仕掛けてきそうでない（相手が解決編か、証拠が事件レベルまで2枚以内）
+function heavyDiscardOk(p,x){const o=opp(p);
+  if(Math.ceil((G.turnNo||0)/2)>=3)return false;
+  if(typeof deckHook==="function"&&deckHook(p,"key",x))return false;
+  if(o.solved||o.ev.length>=(o.level||7)-2)return false;
+  return true}
+function aiCardValue2(p,x,c){let d=0;
+  if(p.hand.some(y=>y!==x&&C(y).nm===c.nm))d-=1; // 拾うときも、手札に同名があれば別の名前を取る
+  if(ai2(p,"val3")){ // b・c・d は val3（a と合わせた初版は 4000戦 49.2%（48.1〜50.3）だったので分けて測る）
+    if(c.t==="キャラ"&&!p.solved&&heavyDiscardOk(p,x)){const over=lvOf(x)-(p.file.length+3);if(over>0)d-=over}
+    if(c.t==="イベント"&&canPlayColor(c,p))d+=2;
+    if(c.dg&&ai2(p,"disg"))d+=2}
+  return d}
 
-async function pickCards(p,title,body,cards,{min=0,max=1,ai,faceUp=true,can=null}={}){
+async function pickCards(p,title,body,cards,{min=0,max=1,ai,faceUp=true,can=null,show=true}={}){
   if(!cards.length)return [];
   if(p.cpu){
     let r=ai?ai(can?cards.filter(can):cards):cards.filter(y=>!can||can(y)).slice(0,max);
     r=r.slice(0,max);
     if(r.length<min)r=cards.slice(0,min);
+    dl("pick",{who:p.idx,cpu:true,title,min,max,cands:dlCards(can?cards.filter(can):cards),chose:dlCards(r)});
+    // リムーブするカードをCPUが選んだら、動かす前に見せる（手札・現場・リムーブエリアなど、プレイヤーが確認できる札）
+    if(show&&r.length&&/リムーブ/.test(title))await showCards(p,`${p.name}: ${title}`,r.map(y=>C(y).nm).join("、"),r);
     return r;
   }
-  return await chooseCards(`${p.name}: ${title}`,body,cards,{min,max,faceUp,can,okLabel:"決定"});
+  const hr=await chooseCards(`${p.name}: ${title}`,body,cards,{min,max,faceUp,can,okLabel:"決定"});
+  dl("pick",{who:p.idx,cpu:false,title,min,max,cands:dlCards(can?cards.filter(can):cards),chose:dlCards(hr)});
+  return hr;
 }
 async function yes(p,title,body,aiVal=true){
   if(p.cpu){const v=!!(typeof aiVal==="function"?aiVal():aiVal);
-    return G.sim&&G.sim.explore?!!explore(p,"はい/いいえ",[false,true],+v,o=>`${o?"はい":"いいえ"}: ${title}／${String(body).slice(0,40)}`):v}
-  return await ask(`${p.name}: ${title}`,body,[{label:"はい",value:true,primary:true},{label:"いいえ",value:false}]);
+    const r=G.sim&&G.sim.explore?!!explore(p,"はい/いいえ",[false,true],+v,o=>`${o?"はい":"いいえ"}: ${title}／${String(body).slice(0,40)}`):v;
+    dl("yes",{who:p.idx,cpu:true,title,body:String(body||"").slice(0,60),v:r});return r}
+  const hv=await ask(`${p.name}: ${title}`,body,[{label:"はい",value:true,primary:true},{label:"いいえ",value:false}]);
+  dl("yes",{who:p.idx,cpu:false,title,body:String(body||"").slice(0,60),v:!!hv});return hv;
 }
+// CPUのカードが選択なしでリムーブされるとき（ランダム・デッキの上など）も、動かす前に見せる
+async function showRm(o,title,cards){if(o&&o.cpu&&cards&&cards.length)await showCards(o,title,cards.map(y=>C(y).nm).join("、"),cards)}
 // 手札を1枚リムーブ（choosePlayer が選ぶ）
 async function discard(p,n=1,title="手札をリムーブ",chooser=p,filter=null){
   for(let i=0;i<n;i++){
@@ -123,7 +152,7 @@ async function lookTop(p,n,filter,{max=1,toField=null,title}={}){
   }else got=ok.slice().sort((a,b)=>aiCardValue(p,b)-aiCardValue(p,a)).slice(0,max);
   for(const x of got){detach(x);
     if(toField)await enterByEffect(p,x,toField);
-    else{p.hand.push(x);log(`　${p.name} は ${C(x).nm} を${toField?"登場させた":"手札に加えた"}`)}}
+    else{p.hand.push(x);x.kn=1;log(`　${p.name} は ${C(x).nm} を${toField?"登場させた":"手札に加えた"}`)}}
   let rest=xs.filter(x=>!got.includes(x));
   if(!p.cpu&&rest.length>1&&!G.over)rest=await orderCards(`${p.name}: 残りを好きな順番でデッキの下へ`,rest);
   for(const x of rest){detach(x);p.deck.push(x)}
@@ -174,8 +203,9 @@ function apTurn(x,v){x.apT+=v;log(`　${C(x).nm} をターン終了時までAP${
 // 手札から条件に合うカードを1枚公開（してもよい）。公開したら FX.onReveal（毛利蘭 B09004 など）
 async function revealFromHand(p,filter,title,{must=false,ai}={}){
   const cs=p.hand.filter(filter);if(!cs.length)return null;
-  const [y]=await pickCards(p,title,"公開するカードを選びます（公開したカードは手札に戻ります）。",cs,{min:must?1:0,max:1,ai:ai||(c=>c.slice(0,1))});
-  if(!y)return null;log(`　${p.name} は手札の ${C(y).nm} を公開`,"n");await FX.onReveal(p,y);return y}
+  const [y]=await pickCards(p,title,"公開するカードを選びます（公開したカードは手札に戻ります）。",cs,{min:must?1:0,max:1,ai:ai||(c=>c.slice(0,1)),show:false});
+  if(!y)return null;y.kn=1;log(`　${p.name} は手札の ${C(y).nm} を公開`,"n");
+  if(p.cpu)await showCards(p,`${p.name} が手札を公開`,C(y).nm,[y]);await FX.onReveal(p,y);return y}
 // リムーブエリアから条件に合うキャラを1枚まで登場
 async function enterFromRm(p,filter,title){
   const cs=p.rm.filter(y=>isChar(y)&&filter(y));if(!cs.length)return null;

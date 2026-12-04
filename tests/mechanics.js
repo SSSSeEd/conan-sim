@@ -1,9 +1,36 @@
 // 効果の仕組みの単体テスト: イベントをキャラにセットする仕組み（set-events.js）と「手札から公開したとき」（reveal.js）
-const assert=require("assert");
+const assert=require("assert");const H=require("../tools/headless");
 const {board}=require("./rules.js");
 const R="B01019"; // 効果文なしのキャラ Lv2
 const D=[R,R,R,R,R,R,R,R]; // デッキ
 module.exports=[
+  ["検証モード（手札非公開）: ドローした手札は裏向きで、カードの総数と山札の枚数はふつう。公開した手札は本物になる",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    await H.play(w,{decks:[d,d],verify:true,vfHidden:true,first:"0"},{maxTurns:2});
+    const G=w.__G(),p=G.P[1];const tot=()=>p.deck.length+p.hand.length+p.file.length+p.rm.length+p.ev.length+p.field.length;
+    assert.strictEqual(G.rec.verify.hidden,true);
+    const dum=()=>p.hand.concat(p.file).filter(x=>x.n==="VFILE").length;
+    assert.ok(p.hand.some(x=>x.n==="VFILE"),"手札に裏向きがある");assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length);
+    const x=p.hand.find(x=>x.n==="VFILE"),y=p.vfPool[0];w.vfReveal(p,x,y);
+    assert.strictEqual(x.n,y.n);assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length)}],
+  ["検証モード: 山札の上に置いたカードの順が、そのとおり引かれ、記録（rec.verify）に自動で残る。通常の対戦には残らない",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    w.ev("verifyArrange=async function(p,n){const want=p.deck.slice().reverse().slice(0,Math.min(n,2));for(const x of want)p.deck.splice(p.deck.indexOf(x),1);p.deck.unshift(...want);G.rec.verify.picks.push({who:p.idx,n,cards:want.map(x=>C(x).nm)})}");
+    await H.play(w,{decks:[d,d],verify:true,note:"テスト",cpu:true,cpu0:true},{maxTurns:3});
+    const r=w.__G().rec.verify;assert.strictEqual(r.note,"テスト");assert.ok(r.picks.length>=3,"初手とターン開始で選んでいる");
+    assert.ok(r.seq.length>=10&&r.seq.every(e=>e.c&&e.who!=null),"出たカードの順が残る");
+    assert.deepStrictEqual(r.seq.slice(0,2).map(e=>e.c),r.picks[0].cards,"先頭に置いたカードが最初に引かれる");
+    await H.play(w,{decks:[d,d]},{maxTurns:2});assert.strictEqual(w.__G().rec.verify,undefined)}],
+  ["検証モード: FILEには架空のカードが置かれ、山札の枚数はふつうに減る。ネクストヒントで出たら本物になり、カードの総数は変わらない",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    await H.play(w,{decks:[d,d],verify:true,first:"0"},{maxTurns:3});
+    const G=w.__G(),p=G.P.find(q=>q.file.some(x=>x.n==="VFILE"));assert.ok(p,"FILEに架空のカードがある");const tot=()=>p.deck.length+p.hand.length+p.file.length+p.rm.length+p.ev.length+p.field.length;
+    const dum=()=>p.file.filter(x=>x.n==="VFILE").length;
+    assert.ok(p.file.every(x=>x.n==="VFILE"||x===p.partner),"FILEは架空のカード");
+    assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length,"山札の枚数はふつうに減る");
+    const hand=p.hand.length;await w.nextHint(p);
+    assert.strictEqual(p.hand.length,hand+1);assert.ok(p.hand.every(x=>x.n!=="VFILE"),"手札に来たら中身が決まる");
+    assert.strictEqual(p.vfPool.length,dum());assert.strictEqual(tot(),d.main.length)}],
   ["かみなり斬り: AP8000以下をリムーブし、レベル8以上の［YAIBA］にセット、デッキの上3枚をリムーブ。鉄刃 B06046 はセットされてアクティブに",async w=>{
     const G=board(w,{p0:{field:["B06046"],hand:["B06062"],deck:D},p1:{field:[R]}});const p=G.P[0],[h]=p.field,[ev]=p.hand;h.st="s";
     await w.FX.event(p,ev);
@@ -47,4 +74,18 @@ module.exports=[
     T.push({parts:[{n:"B06004",where:"現場"},{n:"B09004",where:"手札"}],act:{kind:"hand",n:"B09004"}});
     try{const c=w.comboNow(p);assert.ok(c&&c.x.n==="B09004");
       T[0].parts[1].n="B99999";assert.strictEqual(w.comboNow(p),null,"手札にないカードなら無し")}finally{T.length=0}}],
+  ["検証モード: デッキに無いカードを足すと、山札のまだ見えていない1枚と差し替わり（枚数は同じ）、記録の verify.edits に残る",async w=>{
+    const d=w.parseDeckText(w.ev("PRESETS")[0].text);
+    await H.play(w,{decks:[d,d],verify:true,first:"0"},{maxTurns:1});
+    const G=w.__G(),p=G.P[0],n=p.deck.length,keep=p.deck.slice(0,2),k=w.CARD_DB.find(c=>c.t==="キャラ"&&!d.main.includes(c.n)&&w.canPlayColor(c,p));
+    const x=w.vfAddOutside(p,k,keep);
+    assert.strictEqual(p.deck.length,n);assert.ok(p.deck.includes(x)&&x.n===k.n);assert.ok(keep.every(y=>p.deck.includes(y)),"選んだカードは外さない");
+    assert.strictEqual(G.rec.verify.edits[0].add,k.nm)}],
+  ["現場を離れるキャラのセット札: リムーブされると全てリムーブエリアへ／detachだけで離れても漏れない／手札・デッキ底へ戻っても同様",async w=>{
+    for(const how of ["rm","detach","hand","deckBottom"]){
+      const G=board(w,{p0:{field:["B06046"],hand:["B06062"],deck:D},p1:{field:[R]}});const p=G.P[0],[h]=p.field,ev=p.hand.shift();
+      h.set=[{c:ev,up:true}];
+      if(how==="rm")w.removeCard(h,"テスト");else if(how==="detach"){w.detach(h);p.hand.push(h)}
+      else if(how==="hand")w.FX.toHand?w.FX.toHand(h):(w.detach(h),p.hand.push(h));else{w.detach(h);p.deck.push(h)}
+      assert.ok(p.rm.includes(ev),how+": セット札がリムーブエリアにある");assert.strictEqual((h.set||[]).length,0,how+": セットが空")}}],
 ];

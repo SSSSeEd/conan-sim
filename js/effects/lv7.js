@@ -17,12 +17,19 @@ const pickDistinct=(p,cs,max,title)=>pickCards(p,title,"カード名の異なる
   .then(xs=>{const seen=new Set;return xs.filter(y=>!seen.has(nameOf(y))&&seen.add(nameOf(y)))});
 const look5Event=async(p,f,title)=>{const xs=p.deck.splice(0,5);if(!xs.length)return null;log(`　${p.name} はデッキの上から${xs.length}枚を見た`,"n");
   const [e]=await pickCards(p,title,"",xs.filter(y=>C(y).t==="イベント"&&f(y)),{max:1,ai:c=>c.slice(0,1)});
-  const rest=xs.filter(y=>y!==e);shuffle(rest);p.deck.push(...rest);if(e){p.hand.push(e);log(`　${C(e).nm} を公開して手札に`,"n")}checkDeck(p);return e};
+  const rest=xs.filter(y=>y!==e);shuffle(rest);p.deck.push(...rest);if(e){p.hand.push(e);e.kn=1;log(`　${C(e).nm} を公開して手札に`,"n")}checkDeck(p);return e};
 const ownChar=(p,f)=>y=>!isOpp(p,y)&&f(y);
 
 // ================= 青 =================
+// 阿笠博士 B01012: 「その中から1枚」＝同じ効果で同時に登場した探偵団から選ぶ。効果の解決中（fxD>=2）は、その効果が終わってからまとめて選ぶ（五人囃子で灰原とコナンが出たら、どちらにするか選べる）
+const agaApply=async(p,self,ys)=>{ys=ys.filter(y=>p.field.includes(y));if(!ys.length||!p.field.includes(self)||turnCount(self,"aga7"))return;
+  let y=ys[0];if(ys.length>1){const [t]=await pickCards(p,"阿笠博士","アクティブにして迅速を与えるキャラを1枚選びます。",ys,{min:1,max:1,ai:c=>c.slice().sort((a,b)=>(b.st==="s")-(a.st==="s")||apOf(b)-apOf(a))});if(t)y=t}
+  useTurn(self,"aga7");activateC(y);giveKw(y,"迅速")};
 DEF["0008"]={ // 阿笠博士 B01012
-  onAllyEnter:async(p,self,y)=>{if(y.byFxT!==G.turnNo||!hasTrait(y,"少年探偵団")||lvOf(y)>6||turnCount(self,"aga7"))return;useTurn(self,"aga7");activateC(y);giveKw(y,"迅速")}};
+  onAllyEnter:async(p,self,y)=>{if(y.byFxT!==G.turnNo||!hasTrait(y,"少年探偵団")||lvOf(y)>6||turnCount(self,"aga7"))return;
+    if((G.fxD||0)<=1){await agaApply(p,self,[y]);return}
+    G.agaPend=G.agaPend||[];let e=G.agaPend.find(z=>z.self===self);if(!e)G.agaPend.push(e={p,self,ys:[]});e.ys.push(y)}};
+window.agaFlush=async()=>{while(G.agaPend&&G.agaPend.length&&!G.over){const e=G.agaPend.shift();await resolving(()=>agaApply(e.p,e.self,e.ys),e.p)}};
 DEF["0270"]={ // 死羅神様 B03012
   leaveOppTurn:async p=>{await playFromHand(p,y=>exactName("工藤新一")(y)&&lvOf(y)<=6,"登場させる［工藤新一］（レベル6以下）")},
   hirameki:async o=>{await pickRmToHand(o,exactName("工藤新一"),"手札に加える［工藤新一］")}};

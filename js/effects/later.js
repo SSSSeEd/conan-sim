@@ -38,7 +38,7 @@ DEF["1031"]={ // キール B09092
   hirameki:async o=>{millSelf(opp(o),4)}};
 DEF["1063"]={ // キャンティ PR292
   abilities:[{label:"スリープ＋デッキの上から3枚リムーブ: カットインを持つ【黒】が3枚以上ならレベル7以下をリムーブ",
-    can:(p,x)=>x.st==="a"&&p.deck.length>=3,aiCan:p=>p.deck.length>10&&oppHas(p,y=>lvOf(y)>=5&&lvOf(y)<=7),
+    can:(p,x)=>x.st==="a"&&p.deck.length>=3,aiCan:p=>p.deck.length>(ai2(p,"mill")?7:10)&&oppHas(p,y=>lvOf(y)>=(ai2(p,"mill")?3:5)&&lvOf(y)<=7),
     run:async(p,x)=>{sleepCost(x);const xs=millSelf(p,3);
       if(xs.filter(y=>C(y).ci&&hasColor(y,"黒")).length>=3)await rmChar(p,y=>y!==x&&lvLe(7)(y),"リムーブするキャラ（レベル7以下）");return true}}],
   cutin:async p=>{if(!myTurn(p))return;const t=await chooseChar(p,"スリープさせるキャラ",y=>y.st==="a");if(t)sleepC(t)}};
@@ -129,7 +129,7 @@ DEF["1113"]={ // 新出智明 B10054
 const ciBlack=y=>C(y).ci&&hasColor(y,"黒");
 DEF["1144"]={ // ヘルエンジェル B10089
   abilities:[{label:"デッキの上から3枚リムーブ: カットインを持つ【黒】が3枚以上なら、カットインを持つレベル8以上の【黒】に突撃",turn1:true,
-    can:p=>partnerIs(p,"黒")&&p.deck.length>=3,aiCan:p=>myTurn(p)&&p.deck.length>10&&p.field.some(y=>y.st==="a"&&ciBlack(y)&&lvOf(y)>=8),
+    can:p=>partnerIs(p,"黒")&&p.deck.length>=3,aiCan:p=>myTurn(p)&&p.deck.length>(ai2(p,"mill")?7:10)&&p.field.some(y=>y.st==="a"&&ciBlack(y)&&lvOf(y)>=8),
     run:async p=>{const xs=millSelf(p,3);if(xs.filter(ciBlack).length>=3){
       const t=await chooseChar(p,"突撃を与えるキャラ",y=>!isOpp(p,y)&&ciBlack(y)&&lvOf(y)>=8,{ai:cs=>cs.filter(y=>!isOpp(p,y)).slice(0,1)});if(t)giveKw(t,"突撃")}return true}}]};
 DEF["1145"]={ // ウォッカ B10090
@@ -146,7 +146,7 @@ async function enterFromRmCard(p,card){if(!p.rm.includes(card))return false;retu
 
 // --- 白（京極真・黒羽快斗）---
 DEF["1097"]={ // 京極真 B10037
-  onAllyContactWin:async(p,x,winner,victim)=>{if(winner===x||exactName("京極真")(winner)||apOf(winner)<10000||!p.hand.length)return;
+  onAllyContactWin:async(p,x,winner,victim,apAt)=>{if(winner===x||exactName("京極真")(winner)||(apAt??apOf(winner))<10000||!p.hand.length)return;
     if(!await yes(p,"京極真","手札を1枚リムーブして、このキャラをAP＋4000しますか？",()=>p.hand.length>=2))return;await discard(p,1);apTurn(x,4000)},
   contactWin:async(p,x)=>{x.kyWin=G.turnNo},
   abilities:[{label:"1枚引き、このキャラをアクティブに",turn1:true,
@@ -161,7 +161,7 @@ DEF["1098"]={ // 黒羽快斗 B10038
 DEF["1049"]={ // 赤井秀一&ジン B09110
   enter:async p=>{if(condOk("事件赤＆黒",p)!==true)return;const t=await rmChar(p,y=>lvOf(y)>=7,"リムーブするキャラ（レベル7以上）");
     if(!t||opp(p).field.includes(t))return;const o=opp(p),nm=nameOf(t);let n=0;
-    while(o.deck.length&&n<10){const y=popDeck(o);n++;o.rm.push(y);log(`　${o.name} のデッキの上: ${C(y).nm} を公開してリムーブエリアへ`,"n");if(isChar(y)&&sameName(y,t))break}
+    while(o.deck.length&&n<10){const y=popDeck(o);n++;await showRm(o,`${o.name}: デッキの上をリムーブ`,[y]);o.rm.push(y);log(`　${o.name} のデッキの上: ${C(y).nm} を公開してリムーブエリアへ`,"n");if(isChar(y)&&sameName(y,t))break}
     checkDeck(o)},
   abilities:[{label:"1枚引き、手札を1枚リムーブするか、このキャラをリムーブ",turn1:true,partner:true,can:()=>true,aiCan:p=>p.hand.length>=3,
     run:async(p,x)=>{drawN(p,1);const i=p.hand.length?await pickMode(p,"赤井秀一&ジン",["手札を1枚リムーブ","このキャラをリムーブ"],0):1;
@@ -247,7 +247,7 @@ DEF["1121"]={ // 松田陣平＆萩原研二 B10065
   partnerToo:true,
   onAllyEnter:async(p,self,y)=>{if(!myTurn(p)||y===self||turnCount(self,"mh")||!keisatsu(y))return;useTurn(self,"mh");await rmChar(p,lvLe(9))},
   endTurn:async p=>{if(!bondOk(p,"降谷零")||!p.hand.length||!p.rm.some(y=>isChar(y)&&hasTrait(y,"警察")&&lvOf(y)<=3))return;
-    if(!await yes(p,"松田陣平＆萩原研二","手札を1枚リムーブして、リムーブエリアのレベル3以下の［警察］をスリープ状態で登場させますか？",true))return;
+    if(!await yes(p,"松田陣平＆萩原研二","手札を1枚リムーブして、リムーブエリアのレベル3以下の［警察］をスリープ状態で登場させますか？",p.field.length<fieldMax(p)))return; // CPU: 現場がいっぱいなら断る（入れ替えで自分のキャラを1体リムーブすることになる。SeEd 11/24 実況T11: 降谷零を外して鬼塚八蔵を出した）
     await discard(p,1);const [y]=await pickCards(p,"登場させる［警察］（レベル3以下）","",p.rm.filter(y=>isChar(y)&&hasTrait(y,"警察")&&lvOf(y)<=3),{ai:c=>c.slice().sort((a,b)=>lvOf(b)-lvOf(a)).slice(0,1)});
     if(y)await enterByEffect(p,y,"s")},
   abilities:[{label:"［降谷零］［諸伏景光］［伊達航］を1枚ターン終了時までAP＋2000",turn1:true,partner:true,
@@ -258,7 +258,7 @@ DEF["1140"]={ // キャンティ＆コルン B10085
   partnerToo:true,
   onAllyCutin:async(p,self,mine)=>{if(!myTurn(p)||!mine)return;mine.apA=(mine.apA||0)+2000;log(`　${C(mine).nm} をコンタクト中AP＋2000`,"n")},
   abilities:[{label:"デッキの上から3枚リムーブ: カットインを持つ【黒】が3枚以上ならレベル9以下をリムーブし1枚引く",turn1:true,
-    can:p=>partnerIs(p,"黒")&&p.deck.length>=3,aiCan:p=>p.deck.length>10&&oppHas(p,y=>lvOf(y)>=6&&lvOf(y)<=9),
+    can:p=>partnerIs(p,"黒")&&p.deck.length>=3,aiCan:p=>p.deck.length>(ai2(p,"mill")?7:10)&&oppHas(p,y=>lvOf(y)>=(ai2(p,"mill")?3:6)&&lvOf(y)<=9),
     run:async p=>{if(millSelf(p,3).filter(ciBlack).length>=3){await rmChar(p,lvLe(9));drawN(p,1)}return true}}]};
 DEF["1082"]={ // 服部平蔵＆遠山銀司郎 B10021
   partnerToo:true,

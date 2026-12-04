@@ -44,11 +44,23 @@ module.exports=[
     const cd=w.ENV_DECKS.decks.map(x=>w.parseDeckText(x.text)).find(r=>r.main.some(cul));
     if(cd){const o=w.fillDeck({partner:cd.partner,caseN:cd.caseN,main:cd.main.filter(cul).slice(0,3).concat(cd.main.filter(n=>!cul(n)).slice(0,12))});
       assert.strictEqual(w.validateDeck({partner:o.partner,caseN:o.caseN,main:o.main}).length,0)}}],
+  ["デッキ選択: 「環境デッキ」分類は勝率上位15デッキ＋追加分（DECK_ENV_EXTRA）で、勝率の高い順に並び、CPUで使える",w=>{
+    const v=w.ev("deckGroups()").find(x=>x[1]==="v")[2],N=w.ev("DECK_TOP_N"),wr=w.ev("DECK_WR"),ex=w.ev("DECK_ENV_EXTRA");
+    assert.strictEqual(v.length,N+ex.length);ex.forEach((n,i)=>assert.strictEqual(v[N+i].name,n));
+    for(let i=1;i<N;i++)assert.ok(wr[v[i-1].name]>=wr[v[i].name]);
+    for(const d of v)assert.ok(w.parseDeckText(d.text).errors.length===0&&w.cpuReady(w.parseDeckText(d.text)),d.name)}],
   ["デッキ選択: 勝率表が全デッキ名と一致し、上位15デッキは勝率の高い順に並ぶ。表にないデッキ（マイデッキ）は順位なし",w=>{
-    const wr=w.ev("DECK_WR"),all=[...w.ev("PRESETS"),...w.ENV_DECKS.decks];
+    const wr=w.ev("DECK_WR"),ex=w.ev("DECK_ENV_EXTRA"),all=[...w.ev("PRESETS"),...w.ENV_DECKS.decks].filter(d=>!ex.includes(d.name)||d.name in wr); // 追加分（DECK_ENV_EXTRA）は総当たり前なら勝率表にない（勝率表にあって上位外の追加分もある）
     for(const d of all)assert.ok(wr[d.name]>0,d.name+" の勝率がない");
     assert.strictEqual(Object.keys(wr).length,all.length);
     const top=all.filter(d=>w.deckRank(d)<w.ev("DECK_TOP_N"));assert.strictEqual(top.length,w.ev("DECK_TOP_N"));
     const min=Math.min(...top.map(d=>wr[d.name]));for(const d of all)if(!top.includes(d))assert.ok(wr[d.name]<=min);
     assert.strictEqual(w.deckRank({name:"自作デッキ"}),null)}],
+  ["自動命名: 主力カード名（8文字まで）と日付が入り、既存の名前と被ったら連番になる",w=>{
+    const r=w.parseDeckText(w.ev("PRESETS")[3].text),DB=w.ev("DB"),now=new Date(2026,10,23);
+    const n1=w.autoDeckName(r,[],now);
+    assert.ok(n1.endsWith(" 11/23")&&n1.length<=" 11/23".length+8,n1);
+    const n2=w.autoDeckName(r,[n1],now);assert.strictEqual(n2,n1+" 2");
+    assert.strictEqual(w.autoDeckName(r,[n1,n2],now),n1+" 3");
+    assert.ok(w.autoDeckName({main:[]},[],now).endsWith(" 11/23"))}],
 ];

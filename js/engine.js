@@ -2,16 +2,22 @@
 // ================= ゲーム処理 =================
 function checkDeck(p){ // デッキ0枚で即リフレッシュ
   if(p.deck.length>0||G.over)return;
+  if(p.vfPool)vfFix(p);
   if(p.rm.length===0){lose(p,"リフレッシュできない（リムーブエリア0枚）");return}
   p.deck=shuffle(p.rm.splice(0));p.refreshed=true;
   log(`${p.name} がリフレッシュ（デッキ${p.deck.length}枚）。${opp(p).name} は証拠を1つ得る`,"w");
   if(window.FX&&FX.noRefEv(p))log(`　${opp(p).name} はリフレッシュによって証拠を得られない`,"n"); // 鮫崎島治 B05097
   else gainEvidence(opp(p),1);
 }
-function popDeck(p){if(G.over)return null;const x=p.deck.shift();checkDeck(p);return x}
-function draw(p,n=1){for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.hand.push(x)}}}
+function popDeck(p){if(G.over)return null;const x=p.deck.shift();if(x&&G.rec&&G.rec.verify)G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:G.vfFile?(G.vfFile===1?"（FILE）":G.vfFile):C(x).nm});checkDeck(p);return x}
+function draw(p,n=1){const got=[];for(let i=0;i<n;i++){
+  if(p.vfHand){G.vfFile="（手札）";const x=popDeck(p);G.vfFile=0;if(x){p.vfPool.push(x);const d=inst(VF_DUMMY);p.hand.push(d);got.push(d)}continue} // 検証モード（手札非公開）: 手札も中身を決めない
+  const x=popDeck(p);if(x){x.st="a";p.hand.push(x);got.push(x)}}
+  if(got.length)dl("draw",{who:p.idx,cards:dlCards(got),tag:G.turnNo===0?"初手・マリガン":""})}
 function gainEvidence(p,n=1){for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.ev.push(x)}}}
-function toFile(p,n=1){for(let i=0;i<n;i++){const x=popDeck(p);if(x){x.st="a";p.file.push(x)}}}
+function toFile(p,n=1){for(let i=0;i<n;i++){
+  if(p.vfPool){G.vfFile=1;const x=popDeck(p);G.vfFile=0;if(x){p.vfPool.push(x);p.file.push(inst(VF_DUMMY))}continue} // 検証モード: FILEには架空のカード、本物は vfPool に隠す（山札の枚数はふつうに減る）
+  const x=popDeck(p);if(x){x.st="a";p.file.push(x)}}}
 function resetMods(x){x.lockBy=null;x.trA=null;x.trD=null;x.tmpAb=null;x.negT=0;x.apM=0;x.apT=0;x.apC=0;x.apA=0;x.lvT=0;x.lpM=0;x.lpT=0;x.kw=[];x.nmT=null;x.viaAb=false;x.fresh=false;x.st="a";x.tauntT=0;x.bondAll=0}
 function removeCard(x,why,opt={}){ // リムーブエリアへ（現場からなら離れたときの効果を予約）
   const p=ownerOf(x);if(!p)return;const wasField=p.field.includes(x);const st=x.st;
@@ -64,15 +70,46 @@ function dropSets(p,x){const ss=x.set||[];x.set=[];
   for(const s of ss){if(toHand&&!s.up&&!s.under){p.hand.push(s.c);noteSetOff(p,x,s.c,true);continue}p.rm.push(s.c);if(!s.under)noteSetOff(p,x,s.c,!s.up)}
   const ev=ss.filter(s=>s.up&&!s.under).map(s=>s.c);if(ev.length&&G)G.queue.push({setRm:ev,p,turn:G.turn})}
 // MRが相手ターン中に現場を離れた場合は、行き先（手札・デッキなど）に一度置かれてから、すぐパートナーエリアへ移る（離れ方は問わない）
-function mrSweep(){if(!G)return;for(const p of G.P)for(const z of ["hand","deck","rm","file","ev"])for(const x of p[z].slice())
+function mrSweep(){if(!G)return;for(const p of G.P)for(const z of ["hand","deck","rm","file","ev"])if(p[z].some(x=>x.paPend))for(const x of p[z].slice()) /* paPend が無い場所は写さない（速さのため。結果は同じ） */
   if(x.paPend){if(x.paPend===G.turnNo&&G.turn!==p.idx){p[z].splice(p[z].indexOf(x),1);resetMods(x);x.paRet=0;p.pa.push(x);log(`${p.name} の ${C(x).nm} は現場を離れてパートナーエリアへ`)}x.paPend=0}}
 async function runQueue(){mrSweep();while(G&&G.queue.length&&!G.over){const i=G.queue.shift();if(window.FX)await FX.onLeave(i);render()}}
-function win(p,why){if(G.over)return;if(G.sim){G.over=true;G.winner=p.idx;return}G.over=true;log(`★ ${p.name} の勝利（${why}）`,"t");saveRecord(p,why);clearSave();render();
+function win(p,why){if(G.over)return;if(G.sim){G.over=true;G.winner=p.idx;return}G.over=true;log(`★ ${p.name} の勝利（${why}）`,"t");saveRecord(p,why);render();
   if(!window.SIM_FAST)showEndMenu(p,why)}
 function lose(p,why){win(opp(p),`${p.name} の敗北: ${why}`)}
 
 // ===== 対戦記録（将来のフィードバック機能用に、行動とその時に選べた選択肢を残す） =====
 const REC_KEY="conan-sim-records",REC_MAX=100;
+// 検証モードのFILE: 山札から出たカードは裏向きのまま中身を決めず、架空のカード（VF_DUMMY）を置く。本物は p.vfPool（まだ見えていないカードの一部）。
+// ネクストヒントなどでFILEから出たときに中身を決める（人が選ぶ: dialogs.js verifyHint／選ばなければ vfPool から）
+const VF_DUMMY="VFILE";DB[VF_DUMMY]={n:VF_DUMMY,nm:"（裏向きのカード）",t:"",lv:0,c:"",tx:"検証モードでFILE・手札に置いた、中身を決めていないカード"};
+const isVfDummy=x=>x&&x.n===VF_DUMMY;
+// 架空のカード x の中身を y（山札か vfPool のまだ見えていないカード）にする。山札から取ったときは、vfPool の1枚を山札のその位置へ（山札の枚数は変わらない）
+function vfReveal(p,x,y){
+  if(!y||!p.vfPool.includes(y)&&!p.deck.includes(y))y=p.vfPool[p.vfPool.length-1];
+  if(!y)return;
+  if(p.vfPool.includes(y))p.vfPool.splice(p.vfPool.indexOf(y),1);
+  else{const z=p.vfPool.pop();p.deck[p.deck.indexOf(y)]=z}
+  x.n=y.n;
+}
+// y を山札に入れる（vfPool にあれば、keep にない山札の1枚と入れ替える）
+function vfClaim(p,y,keep){
+  if(!p.vfPool||!p.vfPool.includes(y))return;
+  const cand=p.deck.filter(z=>!keep.includes(z));const z=cand[Math.floor(Math.random()*cand.length)];if(!z)return;
+  p.vfPool[p.vfPool.indexOf(y)]=z;p.deck[p.deck.indexOf(z)]=y;
+}
+// FILEの外に出た架空のカード（効果で手札・リムーブなどへ）の中身を、vfPool から決める
+function vfFix(p){
+  for(const z of [p.vfHand?[]:p.hand,p.rm,p.ev,p.deck,p.field])for(const x of z)if(isVfDummy(x)){vfReveal(p,x,null);if(z!==p.deck)log(`[検証] ${p.name} の裏向きだったカードは ${C(x).nm}（自動で決定）`,"n")}
+}
+// デッキ未公開の動画: デッキに無いカード k を、山札のまだ見えていない1枚（ランダム）と差し替える。差し替えは記録の verify.edits に残る
+function vfAddOutside(p,k,keep=[]){
+  const cand=p.deck.filter(y=>!keep.includes(y));if(!cand.length)return null;const out=cand[Math.floor(Math.random()*cand.length)];
+  const x=inst(k.n);p.deck[p.deck.indexOf(out)]=x;
+  log(`[検証] ${p.name} のデッキに ${k.nm} を追加（代わりに ${C(out).nm} を外した）`,"n");
+  if(G.rec&&G.rec.verify)(G.rec.verify.edits=G.rec.verify.edits||[]).push({t:G.turnNo,who:p.idx,add:k.nm,addN:k.n,out:C(out).nm});
+  return x;
+}
+const VF_CUR="conan-sim-verify-cur"; // 検証モードの途中の記録（決着前でも毎ターン保存。決着したら通常の記録へ移る）
 const cardRef=x=>x?{n:x.n,nm:C(x).nm}:null;
 function deckLabel(d){const c=C({n:d.caseN});return `${C({n:d.partner}).nm}／${c.c||""}`}
 function recOptions(p){ // その場で選べた行動
@@ -118,6 +155,8 @@ function saveRecord(w,why){
   const r=G.rec;delete r._start;r.end=new Date().toISOString();r.winner=w.idx;r.why=why;r.turns=G.turnNo;
   r.final=G.P.map(p=>({ev:p.ev.length,file:p.file.length,field:p.field.length,hand:p.hand.length,deck:p.deck.length,solved:p.solved}));
   if(window.SIM_FAST&&!window.SIM_SAVE)return;
+  dlSave(G.P[w.idx],why);
+  if(r.verify)try{localStorage.removeItem(VF_CUR)}catch(e){}
   try{const all=loadRecords();all.push(r);while(all.length>REC_MAX)all.shift();localStorage.setItem(REC_KEY,JSON.stringify(all))}catch(e){}
 }
 
@@ -125,69 +164,49 @@ function saveRecord(w,why){
 function pushUndo(){
   if(!G||G.over||cur().cpu)return;
   try{G.undo.push({s:structuredClone({P:G.P,turn:G.turn,turnNo:G.turnNo,queue:G.queue,phase:G.phase}),uid:UID,
-    logN:logCount(),recL:G.rec.log.length,recA:G.rec.acts.length});
+    logN:logCount(),recL:G.rec.log.length,recA:G.rec.acts.length,dl:(G.dlog||[]).length});
     if(G.undo.length>30)G.undo.shift()}catch(e){console.warn(e)}
 }
 function undo(){
   if(!G||G.busy||!G.undo.length||cur().cpu||G.over)return;
   const u=G.undo.pop();Object.assign(G,u.s);UID=u.uid;
-  G.rec.log.length=u.recL;G.rec.acts.length=u.recA;if(G.logC)G.logC.length=u.recL;
+  G.rec.log.length=u.recL;G.rec.acts.length=u.recA;if(G.dlog&&u.dl!=null)G.dlog.length=u.dl;if(G.logC)G.logC.length=u.recL;
   G.ui.mode=null;G.ui.act=null;
-  uiUndo(u.logN);saveGame();
+  uiUndo(u.logN);
 }
 async function act(fn){ // 人の行動: 戻せるように保存してから実行
   pushUndo();G.busy=(G.busy||0)+1;
-  try{await fn()}finally{if(G){G.busy=Math.max(0,(G.busy||1)-1);saveGame()}}
+  try{await fn()}finally{if(G){G.busy=Math.max(0,(G.busy||1)-1)}}
 }
 
-// ===== 中断した対戦の保存と再開（接続切れ・リロード・アプリを閉じたとき用） =====
-// 落ち着いた時点（ターンのはじめ・人の行動が終わったあと）だけ端末に保存する。CPUのターン中に切れたら、そのターンのはじめからやり直す
-const SAVE_KEY="conan-sim-save";
-// 同じカードを指す参照（効果の待ち行列など）を保ったまま JSON にする
+// 同じカードを指す参照（効果の待ち行列など）を保ったまま JSON にする（判断ログ dlog 用）
 function packRefs(root){const ids=new Map();
   const f=v=>{if(v===null||typeof v!=="object")return v;
     if(ids.has(v))return {$r:ids.get(v)};const id=ids.size;ids.set(v,id);
     if(Array.isArray(v))return {$i:id,$a:v.map(f)};
     const o={$i:id};for(const k in v)o[k]=f(v[k]);return o};
   return f(root)}
+
 function unpackRefs(root){const ids=[];
   const f=v=>{if(v===null||typeof v!=="object")return v;
     if("$r" in v)return ids[v.$r];
     if("$a" in v){const a=[];ids[v.$i]=a;for(const x of v.$a)a.push(f(x));return a}
     const o={};ids[v.$i]=o;for(const k in v)if(k!=="$i")o[k]=f(v[k]);return o};
   return f(root)}
-function snapshotGame(){
-  return {v:1,at:new Date().toISOString(),uid:UID,meta:{turnNo:G.turnNo,turnName:cur().name,names:G.P.map(p=>p.name),decks:G.rec.decks},
-    g:packRefs({cfg:G.cfg,P:G.P,turn:G.turn,turnNo:G.turnNo,first:G.first,queue:G.queue,phase:G.phase,rec:G.rec,logC:G.logC||[],showOppHand:G.showOppHand})}
-}
-function saveGame(){
-  if(!G||G.sim||G.over||G.busy||G.ending||G.contact||G.phase!=="main"||window.SIM_FAST&&!window.SIM_SAVE)return;
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshotGame()))}catch(e){}
-}
-function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
-function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");return s&&s.v===1&&s.g?s:null}catch(e){return null}}
-function resumeGame(s){
-  UID=s.uid;
-  G={...unpackRefs(s.g),over:false,ui:{mode:null},undo:[],busy:0};
-  for(const p of G.P)p.pa=p.pa||[]; // パートナーエリアの追加分（古い保存データ用）
-  uiNewGame();
-  G.rec.log.forEach(([t,m],i)=>uiLog(m,G.logC[i]||undefined));
-  uiLog("— 中断したところから再開 —","t");
-  render();
-  const p=cur();if(p.cpu){const t=cpuTurn(p);if(G.sim)G.sim.next=t}
-}
 
 async function startGame(cfg){
-  UID=1;clearSave();
+  UID=1;
   G={cfg,P:[mkPlayer(0,cfg.names[0],cfg.decks[0],!!cfg.cpu0),mkPlayer(1,cfg.names[1],cfg.decks[1],cfg.cpu)],turn:0,turnNo:0,first:0,over:false,ui:{mode:null},queue:[],undo:[],busy:0,showOppHand:!cfg.cpu||!!cfg.cpu0};
   uiNewGame();
   G.first=cfg.first==="rand"?Math.floor(Math.random()*2):+cfg.first;
   G.rec={v:2,start:new Date().toISOString(),names:[...cfg.names],cpu:[!!cfg.cpu0,!!cfg.cpu],decks:cfg.decks.map(deckLabel),
-    deckLists:cfg.decks.map(deckToText),first:G.first,log:[],acts:[]};
+    deckLists:cfg.decks.map(deckToText),first:G.first,log:[],acts:[],cpuVer:typeof CPU_VER==="string"?CPU_VER:null};
+  if(cfg.verify){G.rec.verify={note:cfg.note||"",picks:[],seq:[]};G.rec.verify.hidden=!!cfg.vfHidden;for(const p of G.P){p.vfPool=[];if(cfg.vfHidden)p.vfHand=true}} // 検証モード（動画の再現）。note=再現元の動画URL・メモ、picks=選んで置いたカード、seq=実際に山札から出たカードの順（記録JSONに自動で残る。同じ配りの再現用）
+  dlStart();
   G.turn=G.first;
   for(const p of G.P)p.level=caseLevel(p,p.idx===G.first);
   log(`先攻: ${G.P[G.first].name}`,"t");
-  for(const p of G.P){draw(p,5)}
+  for(const p of G.P){if(cfg.verify&&!cfg.vfHidden)await verifyArrange(p,5,"初手の5枚");draw(p,5)}
   render();
   for(const i of [G.first,1-G.first]){const p=G.P[i];await mulligan(p)}
   for(const p of G.P)log(`${p.name}: パートナー ${C(p.partner).nm} / 事件 ${C(p.caseC).nm}（事件レベル${p.level}）`);
@@ -205,8 +224,7 @@ function mullPlan(p){
 }
 async function mulligan(p){
   let back;const P=mullPlan(p);
-  if(p.cpu&&ai2(p,"mull2")&&!P.k1)back=[...p.hand]; // SeEd: 1ターン目に出せるカードが無ければ全部引き直す
-  else if(p.cpu){
+  if(p.cpu){
     // 両方そろっていれば重すぎる/色違いだけ戻す。そろわなければ低レベルを残して引き直す
     if(P.k1&&P.k2)back=p.hand.filter(x=>(C(x).lv||0)>=7||!canPlayColor(C(x),p));
     else back=p.hand.filter(x=>x!==P.k1&&x!==P.k2&&((C(x).lv||0)>P.L2||!canPlayColor(C(x),p)));
@@ -214,11 +232,12 @@ async function mulligan(p){
     const tag=x=>x===P.k1?`${P.fs?1:2}ターン目に使える`:x===P.k2?`次のターンに使える`:null;
     const msg=P.k1&&P.k2?"1ターン目・2ターン目とも手札を使えます。":!P.k1?`⚠ 最初のターンに使えるカード（レベル${P.L1}以下）がありません。初手パスはかなり不利です。`:`⚠ 2回目のターンに使えるカード（レベル${P.L2}以下）がもう1枚ありません。`;
     back=await chooseCards(`${p.name}: マリガン（${P.fs?"先攻":"後攻"}）`,`【${P.fs?"先攻":"後攻"}】${p.name} は${P.fs?"先攻":"後攻"}です（${G.P[G.first].name} が先攻）。事件レベル ${p.level}。\nFILEは最初のターン${P.L1}枚、次のターン${P.L2}枚。${msg}\nデッキに戻すカードを選んでください（何枚でも、1回まで）。`,p.hand,{min:0,max:5,okLabel:"戻して引き直す",tag})}
-  if(back.length){for(const x of back)detach(x);p.deck.push(...back);shuffle(p.deck);draw(p,back.length);log(`${p.name} はマリガンで${back.length}枚引き直した`)}
+  dl("mull",{who:p.idx,hand:dlCards(p.hand),back:dlCards(back)});
+  if(back.length){for(const x of back)detach(x);p.deck.push(...back);if(p.vfPool)vfFix(p);shuffle(p.deck);if(G.cfg.verify&&!G.cfg.vfHidden&&!G.sim)await verifyArrange(p,back.length,"マリガンで引き直す枚数");draw(p,back.length);log(`${p.name} はマリガンで${back.length}枚引き直した`)}
   else log(`${p.name} はマリガンしない`);
   render();
 }
-function beginTurn(){
+async function beginTurn(){
   if(G.over)return;
   const p=cur();G.turnNo++;p.usedHand=false;p.hinted=false;p.hintN=0;p.noHint=false;G.undo=[];
   log(`— ${G.turnNo}ターン目: ${p.name} —`,"t");
@@ -228,20 +247,22 @@ function beginTurn(){
   const keep=FX.keepStun(p);
   for(const x of p.field){if(x.st==="x"){if(!keep)x.st="s"}else if(!FX.noAutoWake(x))x.st="a";x.fresh=false}
   if(keep&&p.field.some(x=>x.st==="x"))log("怪盗キッドの効果でスタン状態のキャラは起き上がらない","n");
-  draw(p,1);
   const firstTurn=G.turnNo===1;
+  if(G.cfg.verify&&!G.sim){for(const q of G.P)vfFix(q);if(!G.cfg.vfHidden)await verifyArrange(p,1,`${G.turnNo}ターン目のドロー`)}
+  draw(p,1);
   toFile(p,firstTurn?1:2);
+  if(G.rec&&G.rec.verify&&!G.sim)try{localStorage.setItem(VF_CUR,JSON.stringify({...G.rec,turns:G.turnNo}))}catch(e){}
   log(`オートフェイズ: 1枚ドロー、FILEに${firstTurn?1:2}枚（FILE ${p.file.length}枚）`,"n");
-  G.phase="main";recTurnStart(p);render();saveGame();
-  const go=()=>FX.mainStart(p).then(()=>{if(p.cpu)return cpuTurn(p)}); // 自分のメインフェイズ開始時の効果（沖矢昴 B05072・勝又力 B05075）
+  G.phase="main";recTurnStart(p);dlTurnStart();render();
+  const go=()=>FX.mainStart(p).then(()=>{dlSnap(p);if(p.cpu)return cpuTurn(p)}); // dlSnap: 人の手番なら盤面を丸ごと詳しいログへ（tools/agree.js 用） // 自分のメインフェイズ開始時の効果（沖矢昴 B05072・勝又力 B05075）
   // メインフェイズ開始時: 相手が効果でパートナーエリアに移したキャラを、持ち主が登場させるか決める
   const q=opp(p);
-  const t=q.pa.some(x=>x.paRet===G.turnNo)?FX.paReturn(q).then(()=>{saveGame();return go()}):go();
+  const t=q.pa.some(x=>x.paRet===G.turnNo)?FX.paReturn(q).then(()=>go()):go();
   if(t&&G.sim)G.sim.next=t
 }
 async function endTurn(){
   if(G.over||G.ending)return;
-  const p=cur();recAct(p,"end",null);G.ending=true;
+  const p=cur();recAct(p,"end",null);dlTurnEnd();G.ending=true;
   await FX.endTurn(p);await runQueue();G.ending=false;
   if(G.over)return;
   const ends=[...p.field,...opp(p).field].filter(x=>/ターン終了時/.test(C(x).f||"")&&!FX.automated(x));
@@ -295,7 +316,7 @@ async function nextHint(p){
   const top=[...p.file].reverse().find(x=>x!==p.partner);
   if(!top){toast("FILEにカードがない");return}
   recAct(p,"hint",null);
-  p.file.splice(p.file.indexOf(top),1);p.hand.push(top);noteFileHand(p);p.hinted=true;p.hintN=(p.hintN||0)+1;
+  p.file.splice(p.file.indexOf(top),1);p.hand.push(top);if(isVfDummy(top)&&!p.vfHand)await verifyHint(p,top);noteFileHand(p);p.hinted=true;p.hintN=(p.hintN||0)+1;
   log(`${p.name} はネクストヒント${p.hintN>1?`（このターン${p.hintN}回目）`:""}（FILE ${p.file.length}枚）。${p.cpu?"":C(top).nm+" を手札に"}`);
   render();
   if(p.cpu)return top;
@@ -393,6 +414,7 @@ async function declareAction(p,x,target){ // target: inst or "case"
     else if(o.cpu)guard=cpuGuard(o,x,target,guards);
     else{const g=await chooseCards(`${o.name}: ガード`,`${C(x).nm}（AP${apOf(x)}）が${kind==="case"?"事件":C(target).nm+"（AP"+apOf(target)+"）"}にアクション。アクティブなキャラをスリープしてガードできます。`,guards,{min:0,max:1,okLabel:"ガード"});guard=g[0]||null}
   }
+  if(guards.length)dl("guard",{who:o.idx,cpu:!!o.cpu,atk:C(x).nm,apAtk:apOf(x),target:kind==="case"?"事件":`${C(target).nm}(AP${apOf(target)})`,cands:guards.map(y=>`${C(y).nm}(AP${apOf(y)}${y.st==="s"?",S":""})`),chose:guard?`${C(guard).nm}(AP${apOf(guard)})`:"",hand:dlCards(o.hand),oHand:p.hand.length,oField:p.field.length,ev:o.ev.length,oEv:p.ev.length});
   if(guard){if(guard.st==="a")guard.st="s";log(`${o.name} の ${C(guard).nm}（AP${apOf(guard)}）がガード`);await FX.onGuarded(p,x,guard,kind==="case"?null:target);
     {render();await cutin(guard,`${o.name}: ガード`,`${C(guard).nm}（AP${apOf(guard)}）`,{who:o})}await contact(p,x,guard)}
   else if(kind==="chara")await contact(p,x,target);
@@ -441,7 +463,7 @@ async function contact(p,a,d){ // p=ターンプレイヤー(攻撃側)
   G.contact=null;
   if(won){await cutin(ct.d,"リムーブ！",`${C(ct.a).nm} AP${A} ≧ ${C(ct.d).nm} AP${D}`,{who:p,ms:1100});
     if(ct.safe===ct.d||ct.d.cSafe)log(`　${C(ct.d).nm} はこのコンタクトによってリムーブされない`,"n");
-    else{removeCard(ct.d,"コンタクト",{by:p});render();await FX.contactWin(p,ct.a,ct.d)}}
+    else{removeCard(ct.d,"コンタクト",{by:p});render();await FX.contactWin(p,ct.a,ct.d,A)}}
   else{await cutin(ct.d,"防いだ！",`${C(ct.a).nm} AP${A} ＜ ${C(ct.d).nm} AP${D}`,{who:o,ms:1100});log("　アクションした側のAPが低いので何も起きない","n")}
   render();await runQueue();
 }
@@ -454,7 +476,7 @@ async function contactRight(q,ct,tp){
   const dis=lockCD?[]:q.hand.filter(x=>C(x).t==="キャラ"&&C(x).dg&&disguiseOk(x,q));
   if(!cuts.length&&!dis.length)return false;
   let choice=null;
-  if(q.cpu)choice=cpuContact(q,mine,theirs,cuts,tp);
+  if(q.cpu)choice=cpuContact(q,mine,theirs,cuts,tp,dis);
   else{
     const opts=[...cuts,...dis];
     const sel=await chooseCards(`${q.name}: コンタクト中の行動`,`自分 ${C(mine).nm} AP${apOf(mine)} / 相手 ${C(theirs).nm} AP${apOf(theirs)}\nカットインか変装を1枚使えます（パス可）。`,opts,{min:0,max:1,okLabel:"使う"});
@@ -462,6 +484,8 @@ async function contactRight(q,ct,tp){
       if(cuts.includes(x)&&dis.includes(x)){choice={x,how:await ask("どちらで使う？","",[{label:"カットイン",value:"cut",primary:true},{label:"変装",value:"dis"}])}}
       else choice={x,how:cuts.includes(x)?"cut":"dis"}}
   }
+  dl("contact",{who:q.idx,cpu:!!q.cpu,mine:`${C(mine).nm}(AP${apOf(mine)})`,theirs:`${C(theirs).nm}(AP${apOf(theirs)})`,tp:q===tp,need:q===tp?apOf(theirs)-apOf(mine):apOf(theirs)-apOf(mine)+1,
+    cuts:cuts.map(x=>`${dlCard(x)}${cutinAp(x,q)!=null?"AP+"+cutinAp(x,q):"AP外効果"}`),dis:dlCards(dis),chose:choice?`${dlCard(choice.x)}(${choice.how==="cut"?"カットイン":"変装"})`:"",hand:dlCards(q.hand),oHand:opp(q).hand.length,oRm:opp(q).rm.length});
   if(!choice){log(`${q.name} はパス`,"n");return false}
   const x=choice.x;G.cutNeg=false;await FX.onOppCutDis(q,ct,choice); // 服部平蔵 B02030: カットインの効果を無効にする（G.cutNeg）
   {render();await cutin(x,`${q.name}: ${choice.how==="cut"?"カットイン":"変装"}`,choice.how==="cut"?((C(x).ci||"").split("\n")[0]||`AP＋${FX.grantedCutin(q,x)}`):`${C(mine).nm} → ${C(x).nm}`,{who:q})}
@@ -479,7 +503,7 @@ async function contactRight(q,ct,tp){
   }else{
     detach(x);const fi=q.field.indexOf(mine);
     Object.assign(x,{st:mine.st,apM:mine.apM,apT:mine.apT,apC:mine.apC,lpM:mine.lpM,lpT:mine.lpT,kw:mine.kw.slice(),fresh:mine.fresh});
-    q.field[fi]=x;resetMods(mine);if(await FX.disguiseReplaced(q,mine,x))q.rm.push(mine);else q.deck.push(mine); // 土井塔克樹 B11046: デッキの下の代わりにリムーブ
+    dropSets(q,mine);q.field[fi]=x;resetMods(mine);if(await FX.disguiseReplaced(q,mine,x))q.rm.push(mine);else q.deck.push(mine); // 土井塔克樹 B11046: デッキの下の代わりにリムーブ
     if(ct.a===mine)ct.a=x;else ct.d=x;
     log(`${q.name} は ${C(mine).nm} を ${C(x).nm} に変装（AP${apOf(x)}）`);
     render();await FX.disguise(q,x,mine);
