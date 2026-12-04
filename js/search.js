@@ -98,9 +98,11 @@ async function rollout0(p,plan){
 }
 // multi: 1つの案を、相手の手札の配り直しを変えて ROLL_K 回（既定3）試し、平均の点数で比べる（1回だと配り直しの運で点数が揺れ、良い案を選び損ねる）
 // 2026-11-24 bench 4000戦（環境デッキ16）: 1回に対して 3回 54.1%（52.8〜55.4）、5回 54.3%（53.0〜55.7）→ 3回を既定に（5回は時間が1.5倍で差なし）
+// roll6（T4 の速さの比べ用、既定オフ 12/04）: 試しの回数を10回→6回に（crn と組み合わせて「少ない回数でも同じ精度か」を測る。席ごとに切り替えられる）
+const rollK=p=>window.ROLL_K||(ai2(p,"roll6")?6:ai2(p,"roll10")?10:3);
 async function rolloutN(p,plan){
   if(!ai2(p,"multi"))return rollout(p,plan);
-  const K=window.ROLL_K||(ai2(p,"roll10")?10:3); // roll10（既定オン 12/03、SeEd の育成メモ8章の1）: 配り直しを10回に。bench 1602戦 54.4%（52.4〜56.4）で3回に勝ち越し。1戦の計算時間は約1.8倍（headless 0.35→0.64秒、片側だけ10回のとき）
+  const K=rollK(p); // roll10（既定オン 12/03、SeEd の育成メモ8章の1）: 配り直しを10回に。bench 1602戦 54.4%（52.4〜56.4）で3回に勝ち越し。1戦の計算時間は約1.8倍（headless 0.35→0.64秒、片側だけ10回のとき）
   let s=0;for(let k=0;k<K;k++)s+=await rollout(p,plan,k);
   return s/K}
 // 試しの手番の終わり: 1回目（自分の手番）は相手の手番へ進め、2回目（相手の手番）はそこで止める
@@ -126,7 +128,7 @@ const rushB=(p,pl)=>ai2(p,"fair")&&pl.act&&pl.act!=="stay"?(window.RUSH_BONUS??4
 //   UCB1（平均の高い案と、まだ試した回数の少ない案を優先）で配る。1回ごとに相手の手札を配り直すので、根だけの ISMCTS にあたる。
 //   見込みのない案に使う回数を減らし、良さそうな案どうしの比べ合いに回数を回す。最後は平均で選ぶ（同点なら先の案＝今のCPUのまま）
 async function ucbPlans(p,plans,bonus=()=>0,cap=Infinity){
-  const K=window.ROLL_K||(ai2(p,"roll10")?10:3),N=Math.max(2*plans.length,K*Math.min(plans.length,cap)),n=plans.map(()=>0),s=plans.map(()=>0);
+  const K=rollK(p),N=Math.max(2*plans.length,K*Math.min(plans.length,cap)),n=plans.map(()=>0),s=plans.map(()=>0);
   const one=async i=>{s[i]+=await rollout(p,plans[i],n[i]);n[i]++};
   for(let i=0;i<plans.length;i++){await one(i);await one(i)} // まず各案2回
   for(let t=2*plans.length;t<N;t++){
