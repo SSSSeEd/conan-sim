@@ -24,7 +24,7 @@ function zoneOf(x){const p=ownerOf(x);if(!p)return null;
   if((p.pa||[]).includes(x))return "pa";
   for(const z of ["field","hand","file","ev","rm","deck"])if(p[z].includes(x))return z;
   if(p.caseC===x)return "case";return null}
-function detach(x){x._shown=null;x.kn=0;const p=ownerOf(x);if(!p)return null;
+function detach(x){x._shown=null;x.kn=0;x.dz=0;const p=ownerOf(x);if(!p)return null;
   if(p.field.includes(x)&&G&&G.turn!==p.idx&&isMR(x))x.paPend=G.turnNo; // MRが相手ターン中に現場を離れた（行き先に置かれたあと runQueue がパートナーエリアへ移す。engine.js の mrSweep）
   if(p.field.includes(x)&&x.set&&x.set.length&&typeof dropSets==="function")dropSets(p,x); // 現場を離れるキャラにセットされていたカードは必ずリムーブ（個別処理で漏れた経路の保険。dropSets済みなら空）
   for(const z of ["field","pa","hand","file","ev","rm","deck"]){const i=(p[z]||[]).indexOf(x);if(i>=0){p[z].splice(i,1);

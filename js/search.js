@@ -60,15 +60,37 @@ function knownOpp(o,p){return ai2(p,"known")?o.hand.filter(x=>x.kn):[]}
 function redealOpp(o,p){
   const kn=knownOpp(o,p),unk=o.hand.filter(x=>!kn.includes(x));
   const pool=shuffle([...unk,...o.deck]);o.hand=[...kn,...pool.slice(0,unk.length)];o.deck=pool.slice(unk.length)}
+// 盤面のコピー（structuredClone と同じ結果: 同じオブジェクトを2か所から指していればコピーでも同じ1つを指す）。
+//   盤面は配列・ふつうのオブジェクト・数・文字列だけなので、JSで直接たどるほうが structuredClone（いったん直列化する）より速い。Map/Set/Date などが来たら structuredClone に任せる
+function cloneState(v){const seen=new Map();
+  const cp=x=>{if(x===null||typeof x!=="object")return x;let y=seen.get(x);if(y!==undefined)return y;
+    if(Array.isArray(x)){y=new Array(x.length);seen.set(x,y);for(let i=0;i<x.length;i++)if(i in x)y[i]=cp(x[i]);return y}
+    const pr=Object.getPrototypeOf(x);if(pr!==Object.prototype&&pr!==null){y=structuredClone(x);seen.set(x,y);return y}
+    y={};seen.set(x,y);for(const k in x)y[k]=cp(x[k]);return y};
+  return cp(v)}
+// ownShuf（T2、既定オフで実験中 12/04）: 試しの中で自分の山札が本物の順番のままだと、手番中に引く効果で「本当に次に引くカード」を知って案を比べてしまう（カンニング）。
+//   自分の山札のうち、順番を知らないカード（混ぜたあと動いていない＝印 dz）の位置だけを混ぜ直す。デッキの上に戻した・下に移したなど、順番を知っているカードは位置を残す
+function shufOwn(q){const pos=[];for(let i=0;i<q.deck.length;i++)if(q.deck[i].dz)pos.push(i);
+  const xs=shuffle(pos.map(i=>q.deck[i]));pos.forEach((i,k)=>{q.deck[i]=xs[k]})}
 // 盤面をコピーして1つの組み合わせを試す。終わったら元の盤面に戻す
-async function rollout(p,plan){
+// crn（T4、既定オフで実験中 12/04、共通乱数法）: 案ごとに別々の仮決め（相手の手札の配り直し・試しの中の乱数）で試すと、案Aがたまたま有利な配り、
+//   案Bが不利な配りで比べられることがある。k 回目の試しは、どの案でも同じ種の乱数を使う（案の差から運が消える）。
+//   種は判断ごとに盤面から決める（crnBase）。UCB で案ごとの回数が違っても、どの案も1回目から順に同じ列の種を使う
+let CRN_BASE=0;
+function crnBase(p){let h=(Math.imul(G.turnNo+1,0x9e3779b1)^(p.idx+1)^(window.CRN_SALT||0))>>>0; // 山札の並び（ゲームの乱数で決まる）を混ぜる
+  for(const q of G.P)for(const x of q.deck.slice(0,8))h=Math.imul(h^x.u,0x85ebca6b)>>>0;return h}
+function crnRnd(k){let s=Math.imul(CRN_BASE^Math.imul(k+1,0x27d4eb2d),0xc2b2ae35)>>>0;return ()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+async function rollout(p,plan,k){
+  const mr=Math.random,crn=k!=null&&ai2(p,"crn");if(crn)Math.random=crnRnd(k);
+  try{return await rollout0(p,plan)}finally{if(crn)Math.random=mr}}
+async function rollout0(p,plan){
   const real=G;
-  const g=structuredClone({...real,rec:null,dlog:null,undo:[],ui:{mode:null}});
+  const g=cloneState({...real,rec:null,dlog:null,undo:[],ui:{mode:null}});
   g.sim={plan,planFor:p.idx,next:null,stage:0};for(const q of g.P)q.cpu=true;
   // 相手の手札は見えないので、相手の手札とデッキを混ぜて配り直す（同じ枚数）
-  redealOpp(g.P[1-p.idx],p);
-  G=g;let v;
-  try{await cpuTurn(g.P[p.idx]);if(g.sim.next)await g.sim.next;v=evalState(p.idx)}
+  G=g;let v; // 配り直しは G を試しの盤面にしてから（Node の道具では、試しの中の乱数は CPU 側の線を使う。tools/headless.js）
+  try{redealOpp(g.P[1-p.idx],p);if(ai2(p,"ownShuf"))shufOwn(g.P[p.idx]);
+    await cpuTurn(g.P[p.idx]);if(g.sim.next)await g.sim.next;v=evalState(p.idx)}
   catch(e){console.warn("search",e);v=-1e9}
   finally{G=real}
   if(g.sim.rushSeen)ROLL_RUSH=true; // この手番に、起きたまま（突撃・迅速で）アクションできるキャラがいた → アクション先も試す
@@ -76,10 +98,12 @@ async function rollout(p,plan){
 }
 // multi: 1つの案を、相手の手札の配り直しを変えて ROLL_K 回（既定3）試し、平均の点数で比べる（1回だと配り直しの運で点数が揺れ、良い案を選び損ねる）
 // 2026-11-24 bench 4000戦（環境デッキ16）: 1回に対して 3回 54.1%（52.8〜55.4）、5回 54.3%（53.0〜55.7）→ 3回を既定に（5回は時間が1.5倍で差なし）
+// roll6（T4 の速さの比べ用、既定オフ 12/04）: 試しの回数を10回→6回に（crn と組み合わせて「少ない回数でも同じ精度か」を測る。席ごとに切り替えられる）
+const rollK=p=>window.ROLL_K||(ai2(p,"roll6")?6:ai2(p,"roll10")?10:3);
 async function rolloutN(p,plan){
   if(!ai2(p,"multi"))return rollout(p,plan);
-  const K=window.ROLL_K||(ai2(p,"roll10")?10:3); // roll10（既定オン 12/03、SeEd の育成メモ8章の1）: 配り直しを10回に。bench 1602戦 54.4%（52.4〜56.4）で3回に勝ち越し。1戦の計算時間は約1.8倍（headless 0.35→0.64秒、片側だけ10回のとき）
-  let s=0;for(let k=0;k<K;k++)s+=await rollout(p,plan);
+  const K=rollK(p); // roll10（既定オン 12/03、SeEd の育成メモ8章の1）: 配り直しを10回に。bench 1602戦 54.4%（52.4〜56.4）で3回に勝ち越し。1戦の計算時間は約1.8倍（headless 0.35→0.64秒、片側だけ10回のとき）
+  let s=0;for(let k=0;k<K;k++)s+=await rollout(p,plan,k);
   return s/K}
 // 試しの手番の終わり: 1回目（自分の手番）は相手の手番へ進め、2回目（相手の手番）はそこで止める
 async function simTurnEnd(){if(G.sim.stage)return;G.sim.stage=1;await endTurn()}
@@ -104,8 +128,8 @@ const rushB=(p,pl)=>ai2(p,"fair")&&pl.act&&pl.act!=="stay"?(window.RUSH_BONUS??4
 //   UCB1（平均の高い案と、まだ試した回数の少ない案を優先）で配る。1回ごとに相手の手札を配り直すので、根だけの ISMCTS にあたる。
 //   見込みのない案に使う回数を減らし、良さそうな案どうしの比べ合いに回数を回す。最後は平均で選ぶ（同点なら先の案＝今のCPUのまま）
 async function ucbPlans(p,plans,bonus=()=>0,cap=Infinity){
-  const K=window.ROLL_K||(ai2(p,"roll10")?10:3),N=Math.max(2*plans.length,K*Math.min(plans.length,cap)),n=plans.map(()=>0),s=plans.map(()=>0);
-  const one=async i=>{s[i]+=await rollout(p,plans[i]);n[i]++};
+  const K=rollK(p),N=Math.max(2*plans.length,K*Math.min(plans.length,cap)),n=plans.map(()=>0),s=plans.map(()=>0);
+  const one=async i=>{s[i]+=await rollout(p,plans[i],n[i]);n[i]++};
   for(let i=0;i<plans.length;i++){await one(i);await one(i)} // まず各案2回
   for(let t=2*plans.length;t<N;t++){
     const m=s.map((x,i)=>x/n[i]+bonus(plans[i])),lo=Math.min(...m),hi=Math.max(...m),c=Math.max(1,hi-lo)*0.5;
@@ -115,12 +139,12 @@ async function ucbPlans(p,plans,bonus=()=>0,cap=Infinity){
   for(let i=0;i<plans.length;i++){const v=s[i]/n[i]+bonus(plans[i]);tried.push([plans[i],v]);if(v>bv){bv=v;best=plans[i]}}
   return {best,bv,tried}}
 async function chooseTurnPlan(p){
-  const plans=turnPlans(p);
+  const plans=turnPlans(p);CRN_BASE=crnBase(p);
   let best=null,bv=-Infinity;
   const tried=[];ROLL_RUSH=false;
   const thr=ai2(p,"stance")?threatNext(p,opp(p)):null,danger=!!thr&&thr.lethal; // stance: 相手が次の手番で勝てそうな見込み（最大値）なら、構えも試す
   if(plans.length<=2){ // 選択肢は無いが、突撃キャラがいるか（と構えを試すか）だけ見る
-    const v=await (danger?rolloutN:rollout)(p,plans[0]);if(!ROLL_RUSH&&!danger)return null;best=plans[0];bv=v;tried.push([best,v])}
+    const v=danger?await rolloutN(p,plans[0]):await rollout(p,plans[0],0);if(!ROLL_RUSH&&!danger)return null;best=plans[0];bv=v;tried.push([best,v])}
   else if(ai2(p,"ucb")&&ai2(p,"multi")){const r=await ucbPlans(p,plans);for(const [pl,v] of r.tried)tried.push([pl,v]);best=r.best;bv=r.bv}
   else for(const pl of plans){const v=await rolloutN(p,pl);tried.push([pl,v]);if(v>bv){bv=v;best=pl}} // 同点なら先に試した方（今のCPUのまま）
   // ucb2（既定オン 12/03、ISMCTS の2段目。bench 1602戦 52.7%（50.9〜54.6）、1戦の計算時間は約1割増し）: 今は「いちばん良かった案」に後から行動の出し方（突撃の動かし方・アクション先の順・ガード役なし）を

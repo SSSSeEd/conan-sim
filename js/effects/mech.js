@@ -50,7 +50,7 @@ const s=(x.set||[]).find(s=>s.up&&!s.under&&def(s.c)&&def(s.c).setSave);if(!s)re
       const t=await chooseChar(p,"スタンさせるキャラ（スリープ状態）",y=>y.st==="s");if(t)stunC(t)},p)},
   partnerColor(p){const d=def(p.caseC);return d&&d.partnerColors||C(p.partner).c},
   fieldMax(p){const d=G&&p&&def(p.caseC);return d&&d.fieldMax||5},
-  traitAura(p,x,t){for(const y of p.field){const d=def(y);if(d&&d.traitAura&&d.traitAura(p,y,x,t))return true}return false},
+  traitAura(p,x,t){for(const y of p.field){if(!mayHave(y,"traitAura"))continue;const d=def(y);if(d&&d.traitAura&&d.traitAura(p,y,x,t))return true}return false},
 };
 
 // ===== 小さな部品 =====

@@ -9,7 +9,7 @@ function checkDeck(p){ // デッキ0枚で即リフレッシュ
   if(window.FX&&FX.noRefEv(p))log(`　${opp(p).name} はリフレッシュによって証拠を得られない`,"n"); // 鮫崎島治 B05097
   else gainEvidence(opp(p),1);
 }
-function popDeck(p){if(G.over)return null;const x=p.deck.shift();if(x&&G.rec&&G.rec.verify)G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:G.vfFile?(G.vfFile===1?"（FILE）":G.vfFile):C(x).nm});checkDeck(p);return x}
+function popDeck(p){if(G.over)return null;const x=p.deck.shift();if(x)x.dz=0;if(x&&G.rec&&G.rec.verify)G.rec.verify.seq.push({t:G.turnNo,who:p.idx,c:G.vfFile?(G.vfFile===1?"（FILE）":G.vfFile):C(x).nm});checkDeck(p);return x}
 function draw(p,n=1){const got=[];for(let i=0;i<n;i++){
   if(p.vfHand){G.vfFile="（手札）";const x=popDeck(p);G.vfFile=0;if(x){p.vfPool.push(x);const d=inst(VF_DUMMY);p.hand.push(d);got.push(d)}continue} // 検証モード（手札非公開）: 手札も中身を決めない
   const x=popDeck(p);if(x){x.st="a";p.hand.push(x);got.push(x)}}

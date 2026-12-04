@@ -84,5 +84,5 @@ module.exports.push(["人の手番の盤面(snap)はJSONにだけ入り、tools/
 module.exports.push(["対戦記録と詳しい対戦ログに、CPUの版（CPU_VER）が残る（tools/seed_stats.js が版ごとに集計する）",async()=>{
   const w=H.load({seed:7,init:{SIM_SAVE:1}});const D=[...w.ev("PRESETS"),...w.ENV_DECKS.decks];
   await H.play(w,{decks:[w.parseDeckText(D[0].text),w.parseDeckText(D[1].text)],search:[false,false]});
-  const ver=w.ev("CPU_VER");assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(ver),"CPU_VER は日付 "+ver);
+  const ver=w.ev("CPU_VER");assert.ok(/^\d{4}-\d{2}-\d{2}[a-z]?$/.test(ver),"CPU_VER は日付（同じ日の2つ目以降は末尾に b, c …） "+ver);
   assert.strictEqual(w.__G().rec.cpuVer,ver);assert.strictEqual(w.dlLoad().pop().cpuVer,ver)}]);

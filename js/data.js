@@ -157,5 +157,7 @@ function randomDeck(color){
   return {name:`ランダム（${color}）`,text:deckToText({partner:pick(partners).n,caseN:pick(cases).n,main:main.slice(0,40)})};
 }
 function pick(a){return a[Math.floor(Math.random()*a.length)]}
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  for(const y of a)if(y&&y.u)y.dz=1; // dz: 混ぜた後で、持ち主も順番を知らないカード（山札から出たら popDeck・detach で消える）。探索の ownShuf が、自分の山札のうちこの印のカードだけを混ぜ直す
+  return a}
 
