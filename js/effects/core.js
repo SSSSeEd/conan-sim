@@ -75,12 +75,14 @@ async function yes(p,title,body,aiVal=true){
 }
 // CPUのカードが選択なしでリムーブされるとき（ランダム・デッキの上など）も、動かす前に見せる
 async function showRm(o,title,cards){if(o&&o.cpu&&cards&&cards.length)await showCards(o,title,cards.map(y=>C(y).nm).join("、"),cards)}
+// 自分で手札をリムーブするときの点数（低い札から捨てる）。デッキ別CPUが discardVal で足し引きできる（aoRm: 青探偵団はリムーブエリアに無い名前の［少年探偵団］を先に）
+const discVal=(p,x)=>aiCardValue(p,x)+(typeof deckHook==="function"?deckHook(p,"discardVal",x):0);
 // 手札を1枚リムーブ（choosePlayer が選ぶ）
 async function discard(p,n=1,title="手札をリムーブ",chooser=p,filter=null){
   for(let i=0;i<n;i++){
     const cands=filter?p.hand.filter(filter):p.hand;if(!cands.length)return [];
     const [x]=await pickCards(chooser,title,`${p.name} の手札から1枚リムーブします。`,cands,{min:1,max:1,
-      ai:cs=>chooser===p?cs.slice().sort((a,b)=>aiCardValue(p,a)-aiCardValue(p,b)):cs.slice().sort((a,b)=>aiCardValue(p,b)-aiCardValue(p,a))});
+      ai:cs=>chooser===p?cs.slice().sort((a,b)=>discVal(p,a)-discVal(p,b)):cs.slice().sort((a,b)=>aiCardValue(p,b)-aiCardValue(p,a))});
     if(x){detach(x);p.rm.push(x);log(`　${p.name} は手札の ${C(x).nm} をリムーブ`);
       if(G.fxBy&&G.fxBy!==p&&G.turn!==p.idx&&def(x)&&def(x).onDiscardedByOpp)await def(x).onDiscardedByOpp(p,x); // 弁崎素江 B05115: 相手ターンに相手の効果で手札からリムーブされたとき
       if(n===1)return [x]}
