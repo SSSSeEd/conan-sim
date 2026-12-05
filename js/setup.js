@@ -35,6 +35,7 @@ function showSetup(){document.documentElement.classList.remove("spectate");
       <div class="dmsg" id="dm${i}"></div></div>`).join("")}
    </div>
    <div class="row"><label>先攻: <select id="first"><option value="rand">ランダム</option><option value="0">あなた</option><option value="1">相手</option></select></label>
+     <label title="自分の山札の並びを表示するボタンを出します。実物のカード（プレイマット）で、アプリと同じ順に山札を積むためのものです。CPUの動きは変わりません"><input type="checkbox" id="real" ${saved.real?"checked":""}> 実物のカードで遊ぶ（山札の並びを表示）</label>
      <button class="primary" id="go" style="font-size:14px;padding:8px 18px">対戦開始</button></div>
    <div class="hint">デッキリストの書き方: 1行に「カードNo x枚数」。パートナーと事件はカードNoを書けば自動で判別します。conan-tcg-app の共有IDでの読込はブラウザから直接通信するため、環境によっては失敗します。その場合はリストを貼り付けてください。<br>
    操作: カードをクリックすると右パネルに操作が出ます。アクション［キャラ］は対象（赤く点滅）をクリック、Escでキャンセル。デッキ・FILE・証拠・リムーブの枚数をクリックすると中身と手動操作が開きます。</div>
@@ -80,9 +81,9 @@ function showSetup(){document.documentElement.classList.remove("spectate");
     const a=chk(0),b=chk(1);
     if(!a.d.partner||!a.d.caseN||!b.d.partner||!b.d.caseN||a.d.main.length<10||b.d.main.length<10){toast("デッキを確認してください");return}
     if(!verify&&[a,b].some((x,i)=>isCpu(i)&&!cpuReady(x.d))){toast("CPUのデッキは効果がすべて自動のものにしてください");return}
-    const cfg={decks:[a.d,b.d],names:[document.getElementById("nm0").value||"あなた",document.getElementById("nm1").value||"相手"],cpu:document.getElementById("cpu1").checked,cpu0:document.getElementById("cpu0").checked,first:document.getElementById("first").value};
+    const cfg={decks:[a.d,b.d],names:[document.getElementById("nm0").value||"あなた",document.getElementById("nm1").value||"相手"],cpu:document.getElementById("cpu1").checked,cpu0:document.getElementById("cpu0").checked,first:document.getElementById("first").value,real:document.getElementById("real").checked};
     if(verify){cfg.verify=true;cfg.cpu=false;cfg.cpu0=false;cfg.note=verify.note;cfg.first=verify.first;cfg.vfHidden=!!verify.hidden}
-    try{localStorage.setItem("conan-sim-setup",JSON.stringify({nm0:cfg.names[0],nm1:cfg.names[1],dk0:document.getElementById("dk0").value,dk1:document.getElementById("dk1").value,cpu1:cfg.cpu}))}catch(e){}
+    try{localStorage.setItem("conan-sim-setup",JSON.stringify({nm0:cfg.names[0],nm1:cfg.names[1],dk0:document.getElementById("dk0").value,dk1:document.getElementById("dk1").value,cpu1:cfg.cpu,real:cfg.real}))}catch(e){}
     startGame(cfg);
   };
   document.getElementById("go").onclick=()=>go(null);

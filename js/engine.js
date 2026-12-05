@@ -209,6 +209,7 @@ async function startGame(cfg){
   for(const p of G.P){if(cfg.verify&&!cfg.vfHidden)await verifyArrange(p,5,"初手の5枚");draw(p,5)}
   render();
   for(const i of [G.first,1-G.first]){const p=G.P[i];await mulligan(p)}
+  if(cfg.real&&!G.sim&&!G.P[0].cpu&&typeof realDeckView==="function")await realDeckView(true); // 実物のカードで遊ぶ: マリガン後に自分の並びを見せ、OKで進む（表示だけ。ui.js）
   for(const p of G.P)log(`${p.name}: パートナー ${C(p.partner).nm} / 事件 ${C(p.caseC).nm}（事件レベル${p.level}）`);
   beginTurn();
 }
