@@ -4,7 +4,8 @@ const {board}=require("./rules.js");
 const H=require("../tools/headless");
 const {learn}=require("../tools/deck_learn.js");
 // 対戦を1手番だけ始めて、席0のデッキの判定を見る
-const detectOf=async(w,name)=>{const all=[...w.ev("PRESETS"),...w.ENV_DECKS.decks];
+// 前の対戦の乱数の残りで結果が変わらないよう、毎回同じ種からやり直す（重ねたカードは数えないので、配りしだいで判定が揺れる）
+const detectOf=async(w,name)=>{const all=[...w.ev("PRESETS"),...w.ENV_DECKS.decks];w.reseed(1);
   await H.play(w,{decks:[w.parseDeckText(all.find(d=>d.name===name).text),w.parseDeckText(all[3].text)],search:[false,false]},{maxTurns:1});
   const p=w.__G().P[0];delete p.deckCpu;w.deckCpu(p);return p.deckCpu};
 // 青のパートナーで、手札・FILEを置いた盤面

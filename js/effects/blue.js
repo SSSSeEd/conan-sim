@@ -92,7 +92,7 @@ DEF["0514"]={ // 灰原哀 B05008（選ばれない: immune）
     run:async(p,x)=>{const t=await chooseChar(p,"突撃［キャラ］を与える［少年探偵団］",y=>y!==x&&!isOpp(p,y)&&DBOYS(y),{ai:cs=>cs.filter(y=>y.fresh).slice(0,1)});if(t)giveKw(t,"突撃［キャラ］");return true}}]};
 DEF["0264"]={ // 結成 少年探偵団 B03006
   enter:async(p,x)=>{const cs=[],seen=new Set;for(const y of p.rm)if(DBOYS(y)&&!seen.has(C(y).nm)){seen.add(C(y).nm);cs.push(y)}
-    let got=await pickCards(p,"このキャラの下に重ねるキャラ（カード名が異なるものを5枚まで）","",p.rm.filter(DBOYS),{max:5,ai:()=>cs.slice(0,5)});
+    let got=await pickCards(p,"このキャラの下に重ねるキャラ（カード名が異なるものを5枚まで）","",p.rm.filter(DBOYS),{max:5,ai:()=>{const d=typeof deckCpu==="function"&&p.cpu?deckCpu(p):null;return (d&&d.stackOrder?d.stackOrder(p,cs):cs).slice(0,5)}});
     const names=new Set;got=got.filter(y=>!names.has(C(y).nm)&&names.add(C(y).nm));stackUnder(x,got)},
   kwSelf:(p,x)=>underN(x)>=1?["突撃"]:[],
   onAction:async(p,self,actor)=>{if(actor!==self)return;if(underN(self)>=3)drawN(p,1);if(underN(self)>=5)gainEv(p,1)}};

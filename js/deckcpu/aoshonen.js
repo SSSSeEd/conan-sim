@@ -29,5 +29,14 @@ function human(p,x){
   if(id==="B11003")v+=late?32:24;                     // 8灰原: レベル4が出るたびに除去
   return v}
 window.DECK_CPU=window.DECK_CPU||{};
-DECK_CPU.aoshonen={detect:isAo,play:(p,x)=>ai2(p,"deck")?human(p,x):0};
+// ②aoRm（既定オフ、T10①）: 合体（結成・五人囃子）の燃料＝リムーブエリアの名前違いの［少年探偵団］を意図してためる
+// 手札を自分でリムーブするとき、リムーブエリアにまだ無い名前の［少年探偵団］キャラ（結成・MR以外）を先に捨てる
+function discardVal(p,x){if(!ai2(p,"aoRm"))return 0;const c=C(x);
+  if(c.t!=="キャラ"||!SHONEN(x)||x.n==="B03006"||x.n==="D08021"||x.n==="B05005")return 0;
+  return names(p.rm).has(c.nm)?0:-4}
+// 結成の下に重ねる札: 五人囃子が手札・山札に残っていれば、Lv4 以外を先に重ねて Lv4 は五人囃子用に残す
+function stackOrder(p,cs){if(!ai2(p,"aoRm"))return cs;
+  if(![...p.hand,...p.deck].some(y=>y.n==="B11017"))return cs;
+  return cs.filter(y=>C(y).lv!==4).concat(cs.filter(y=>C(y).lv===4))}
+DECK_CPU.aoshonen={detect:isAo,play:(p,x)=>ai2(p,"deck")?human(p,x):0,discardVal,stackOrder};
 })();
