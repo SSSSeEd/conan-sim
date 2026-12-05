@@ -75,6 +75,12 @@ function mrSweep(){if(!G)return;for(const p of G.P)for(const z of ["hand","deck"
 async function runQueue(){mrSweep();while(G&&G.queue.length&&!G.over){const i=G.queue.shift();if(window.FX)await FX.onLeave(i);render()}}
 function win(p,why){if(G.over)return;if(G.sim){G.over=true;G.winner=p.idx;return}G.over=true;log(`★ ${p.name} の勝利（${why}）`,"t");saveRecord(p,why);render();
   if(!window.SIM_FAST)showEndMenu(p,why)}
+// 序盤練習の終わり: 勝敗なしで止め、詳しいログだけ残す（対戦記録＝勝率の集計には入れない）
+function openingEnd(){
+  const why="序盤練習（6ターンで終了）";G.over=true;G.openingDone=true;log(`★ ${why}`,"t");
+  if(G.rec){G.rec.end=new Date().toISOString();dlSave(null,why)}
+  render();if(typeof showOpeningEnd==="function")showOpeningEnd();
+}
 function lose(p,why){win(opp(p),`${p.name} の敗北: ${why}`)}
 
 // ===== 対戦記録（将来のフィードバック機能用に、行動とその時に選べた選択肢を残す） =====
@@ -240,6 +246,7 @@ async function mulligan(p){
 }
 async function beginTurn(){
   if(G.over)return;
+  if(G.cfg.opening&&!G.sim&&G.turnNo>=6){openingEnd();return} // 序盤練習: 6ターン（各自3手番）で止める。CPUの動きには触れない
   const p=cur();G.turnNo++;p.usedHand=false;p.hinted=false;p.hintN=0;p.noHint=false;G.undo=[];
   log(`— ${G.turnNo}ターン目: ${p.name} —`,"t");
   // オートフェイズ

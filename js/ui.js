@@ -161,6 +161,7 @@ function render(){
   if(spec)T.insertAdjacentHTML("beforeend",'<span class="spec-tag">観戦中（操作できません）</span>');
   b("ログ",()=>{R.classList.toggle("logopen");R.classList.remove("menuopen");const L=document.getElementById("log");L.scrollTop=L.scrollHeight},{cls:"tb-only"});
   b("≡",()=>{R.classList.toggle("menuopen");R.classList.remove("logopen")},{cls:"tb-only"});
+  if(G.openingDone)b("練習結果",()=>showOpeningEnd(),{primary:true});
   b("↶ 戻す",undo,{cls:"tb-undo",disabled:!human||!G.undo.length});
   if(G.rec&&!p.cpu)b(G.rec._doubt?"迷 ✓":"迷",()=>{G.rec._doubt=!G.rec._doubt;render()},{cls:"tb-doubt",disabled:!human});
   b("ネクストヒント",()=>act(()=>nextHint(p)),{cls:"fab tb-hint",disabled:!human||p.noHint||!p.file.some(x=>x!==p.partner)});
@@ -298,6 +299,23 @@ function uiUndo(logN){
   _sel=null;
   document.getElementById("detail").classList.remove("open");document.getElementById("selPane").innerHTML=SEL_HINT;
   render();toast("一手戻しました");
+}
+function showOpeningEnd(){ // 序盤練習（cfg.opening）の終わり: 両者を並べて比べる
+  const row=(l,f)=>`<tr><th>${l}</th>${G.P.map(p=>`<td>${f(p)}</td>`).join("")}</tr>`;
+  const names=a=>a.length?a.map(x=>esc(C(x).nm)).join("、"):"なし";
+  modal((m,done)=>{
+    m.insertAdjacentHTML("beforeend",`<div class="mt">序盤練習 終了（6ターン）</div>
+     <table class="op-tbl"><tr><th></th>${G.P.map(p=>`<th>${esc(p.name)}${p.idx===G.first?"（先攻）":"（後攻）"}</th>`).join("")}</tr>
+     ${row("証拠",p=>`<b>${p.ev.length}</b> / ${p.level}`)}${row("現場のキャラ",p=>`<b>${p.field.length}</b>体`)}${row("手札",p=>`<b>${p.hand.length}</b>枚`)}
+     ${row("FILE",p=>`${p.file.length}枚`)}${row("解決編",p=>p.solved?"入った":"まだ")}
+     ${row("現場",p=>names(p.field))}${row("手札の中身",p=>names(p.hand))}</table><div class="opts"></div>`);
+    const o=m.querySelector(".opts");
+    const add=(l,f,pr)=>{const b=document.createElement("button");b.textContent=l;if(pr)b.className="primary";b.onclick=()=>{done();f()};o.appendChild(b)};
+    add("もう1回",()=>startGame(G.cfg),true);
+    add("盤面を見る",()=>{});
+    add("詳しいログをコピー",async()=>{const r=dlLoad().find(x=>x.start===G.rec.start);if(r)await dlogMenu(r);else toast("詳しいログがありません");showOpeningEnd()});
+    add("デッキ選択に戻る",()=>showSetup());
+  });
 }
 function showEndMenu(p,why){ // 対戦が終わったときのメニュー
   const endMenu=()=>ask("ゲーム終了",`${p.name} の勝利\n${why}`,[{label:"フィードバックを書く",value:"fb",primary:true},{label:"詳しいログをコピー",value:"dl"},{label:"もう一度（同じデッキ）",value:"again"},{label:"デッキ選択に戻る",value:"setup"},{label:"盤面を見る",value:"view"}]).then(async v=>{
