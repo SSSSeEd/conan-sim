@@ -165,6 +165,7 @@ function render(){
   if(G.rec&&!p.cpu)b(G.rec._doubt?"迷 ✓":"迷",()=>{G.rec._doubt=!G.rec._doubt;render()},{cls:"tb-doubt",disabled:!human});
   b("ネクストヒント",()=>act(()=>nextHint(p)),{cls:"fab tb-hint",disabled:!human||p.noHint||!p.file.some(x=>x!==p.partner)});
   b("ターン終了",()=>{if(G.ui.mode)G.ui.mode=null;endTurn()},{primary:true,cls:"fab tb-end",disabled:!human});
+  if(G.cfg.real&&!me.cpu){realDeckCheck();b(G.ui.realMixed?"山札の並び ⚠要確認":"山札の並び",()=>realDeckView(),{cls:G.ui.realMixed?"tb-real warn":"tb-real"})}
   if(G.cfg.cpu){b(G.showOppHand?"相手の手札を隠す":"相手の手札を見る",()=>{G.showOppHand=!G.showOppHand;render()},{cls:"tb-extra"})}
   b(`演出: ${(SPEEDS[speedKey()]||SPEEDS.slow).label}`,()=>{const ks=Object.keys(SPEEDS);const n=ks[(ks.indexOf(speedKey())+1)%ks.length];try{localStorage.setItem("conan-sim-speed",n)}catch(e){}toast(`演出の速さ: ${SPEEDS[n].label}`);render()},{cls:"tb-extra"});
   if(!R.classList.contains("compact"))b(`配置: ${R.classList.contains("lr")?"左右":"上下"}`,()=>{let n="lr";try{n=(localStorage.getItem("conan-sim-layout")||"lr")==="lr"?"tb":"lr";localStorage.setItem("conan-sim-layout",n)}catch(e){}applyCompact();render();if(n==="lr"&&!R.classList.contains("lr"))toast("画面幅が足りないので上下のままです")},{cls:"tb-extra"});
@@ -260,6 +261,32 @@ function uiLog(msg,cls){
   const d=document.createElement("div");if(!cls&&G){const nm=msg.replace(/^\[手動\] /,"");if(nm.startsWith(G.P[0].name))cls="me";else if(nm.startsWith(G.P[1].name))cls="op"}if(cls)d.className=cls;d.textContent=msg;const L=document.getElementById("log");L.appendChild(d);L.scrollTop=L.scrollHeight}
 function logCount(){return document.getElementById("log").children.length}
 // 新しい対戦の盤面を用意する（startGame から）
+// ===== 実物のカードで遊ぶ（cfg.real。対戦タブのチェック、既定オフ） =====
+// 自分（下側）の手札・FILE・証拠・山札の並びを表示して、実物のカードを同じ順に積めるようにする。
+// 画面に出すだけで、ゲームの状態は変えない（CPUの判断・情報にも使わない）。
+// 山札が「上から抜けただけ」ではない変わり方（シャッフル・リフレッシュ・効果で戻す等）をしたら、ボタンを「要確認」にする。
+function realDeckCheck(){
+  const ids=G.P[0].deck.map(x=>x.u),prev=G.ui.realSnap;
+  let ok=!!prev;if(ok){let i=0;for(const u of ids){while(i<prev.length&&prev[i]!==u)i++;if(i>=prev.length){ok=false;break}i++}}
+  if(ok){G.ui.realSnap=ids;return}
+  if(!G.ui.realMixed){G.ui.realMixed=true;if(prev)toast("山札の並びが変わりました（「山札の並び」で確認）")}
+}
+function realDeckView(start){
+  const p=G.P[0];G.ui.realSnap=p.deck.map(x=>x.u);G.ui.realMixed=false;render();
+  return modal((m,done)=>{
+    m.insertAdjacentHTML("beforeend",`<div class="mt">${start?"マリガン後の":""}${esc(p.name)}の山札の並び（実物合わせ）</div>
+     <div class="mb">実物の山札をこの順に積んでください（①が一番上）。相手（CPU）には見えず、CPUの動きは変わりません。</div><div class="real-box"></div><div class="opts"></div>`);
+    const box=m.querySelector(".real-box");
+    const sec=(title,a,num)=>{box.insertAdjacentHTML("beforeend",`<b>${title}</b>`);const d=document.createElement("div");d.className="cards";
+      if(!a.length)d.innerHTML='<div class="meta">なし</div>';
+      a.forEach((x,k)=>{const w=document.createElement("div");w.className="real-c";const el=cardEl(x,{faceUp:true});w.appendChild(el);if(num)w.insertAdjacentHTML("beforeend",`<span class="real-n">${k+1}</span>`);d.appendChild(w)});box.appendChild(d)};
+    sec(`山札（${p.deck.length}枚・左上が一番上）`,p.deck,true);
+    sec(`手札（${p.hand.length}枚）`,p.hand,false);
+    if(p.file.length)sec(`FILE（${p.file.length}枚）`,p.file,false);
+    if(p.ev.length)sec(`証拠（${p.ev.length}枚）`,p.ev,false);
+    const c=document.createElement("button");c.className="primary";c.textContent=start?"OK（並べたので対戦を始める）":"OK";c.onclick=()=>done();m.querySelector(".opts").appendChild(c);
+  });
+}
 function uiNewGame(){
   document.getElementById("setup").hidden=true;document.getElementById("tabbar").hidden=true;document.getElementById("app").hidden=false;
   document.getElementById("board").innerHTML=`<div id="oppSide"></div><div id="mid"><div id="guide"></div><div id="log" aria-live="polite"></div></div><div id="meSide"></div>`;
