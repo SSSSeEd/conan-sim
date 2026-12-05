@@ -9,7 +9,7 @@
 // 切り替えられるのは AI_SWITCH のスイッチだけ（守り・勝ち切りの発動条件。探索に構えを入れる段階で見直す）。
 //   既定はすべてオン。席ごとに切るときは cfg.aiOff[席] に名前を入れる（tools/bench.js の -名前）。新しい実験は AI_OFF0 に入れて既定オフで足す（bench の +名前）
 // CPUの版。CPUの動きを変える変更をマージするときは、その日の日付に書き換える（対戦記録に残り、tools/seed_stats.js で版ごとの人の勝率を見る）
-const CPU_VER="2026-12-04c"; // 12/04b: ownShuf を既定オン（T2、正しさの修正）。12/04c: crn を既定オン（T4、SeEd の決定）
+const CPU_VER="2026-12-05a"; // 12/05a: 事件「コナンVS怪盗キッド」を「能力:全部使う」案でも対象がいるときだけ使う（空振りの修正）。 12/04b: ownShuf を既定オン（T2、正しさの修正）。12/04c: crn を既定オン（T4、SeEd の決定）
 const AI_SWITCH=["fin2","threat2","resist","wary","combo2","multi","asst3","order","asst4","fair","stance","keep2","disg","ci2","ciAtk","deck","val2","val3","dgKill","hai8","tgtLp","rushDef","kaName","lose2","known","deckKid","vodka","mill","lp0g","disAtk","cut4","abAfter","asstSol","roll10","ucb","ucb2","deckHei","deckKei","deckMat","ownShuf","crn"]; // multi: 探索で案ごとに3回試して平均（search.js の rolloutN）
 const AI_OFF0=["holdMis","heiW","roll6","aoRm"]; // holdMis は採用候補ではなく、bench の「人らしい相手」を作る道具（ミスリード持ちを温存。BENCH_OPP=holdMis で相手席だけ入れる） // 既定オフの実験を入れる場所。11/26 に、使わなくなった strat・strat2・eval2・eval3・deckL・kaAmuro のコードは消した（中身と bench の値は git の履歴にある）
 // kaName・lose2（既定オン 11/27、SeEd の対戦ログから）: kaName=怪盗キッド&安室透 B09109 の書き換えを得になるときだけ（bench --deck 白黄キッド 50.1%、49.9〜50.3）。
@@ -292,7 +292,7 @@ async function abilityPhase({p,plan,step}){
     for(const x of [...p.field,p.caseC,...p.hand,...areaCards(p)]){
       for(const ab of FX.abilities(p,x)){
         if(!ab.ok||ab.noAi)continue;
-        const def=plan.ab==="none"?false:plan.ab==="force"?true:deckAbCan(p,x,ab,!ab.aiCan||!!ab.aiCan(p,x));
+        const def=plan.ab==="none"?false:plan.ab==="force"?(!ab.forceCan||!!ab.forceCan(p,x)):deckAbCan(p,x,ab,!ab.aiCan||!!ab.aiCan(p,x));
         if(!(G.sim&&G.sim.explore?explore(p,"能力",[false,true],+def,o=>`${o?"使う":"使わない"}: ${C(x).nm}(${x.n}) ${ab.label}`):def))continue;
         G.ui.act={a:x,t:null};await FX.useAbility(p,x,ab);await step();used=true;break}
       if(used||G.over)break}

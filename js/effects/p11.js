@@ -391,16 +391,18 @@ DEF["1257"]={...solvedDiscard, // ドライマティーニ B11094
       if(!y)return true;removeCard(y,"効果",{by:p,effect:true});await runQueue();
       await enterFromRmS(p,z=>lvOf(z)<=3&&hasTrait(z,"黒ずくめの組織"),"スリープ状態で登場させるキャラ");return true},
     aiCan:p=>false}]};
+const c1261Ok=p=>z=>isOpp(p,z)&&z.st==="s"&&lvOf(z)<=7&&!isMR(z),c1261Tgt=p=>opp(p).field.find(c1261Ok(p));
 DEF["1261"]={...solvedDiscard, // コナンVS怪盗キッド B11098
   abilities:[{label:"裏向きの証拠2つを表に: 自分のキャラをリムーブして相手のスリープ状態のキャラを手札に戻す",turn1:true,
     can:p=>p.solved&&(partnerIs(p,"青")||partnerIs(p,"白"))&&faceDownEv(p).length>=2,
     run:async p=>{if(!flipEvidence(p,2))return false;
-      const [y]=await pickCards(p,"リムーブする自分のキャラ（しなくてもよい）","",p.field,{min:0,max:1,ai:c=>[]});
+      const [y]=await pickCards(p,"リムーブする自分のキャラ（しなくてもよい）","",p.field,{min:0,max:1,ai:c=>c1261Tgt(p)?c.slice().sort((a,b)=>(b.st==="x")-(a.st==="x")||lvOf(a)-lvOf(b)).slice(0,1):[]});
       if(!y)return true;removeCard(y,"効果",{by:p,effect:true});await runQueue();
-      const t=await chooseChar(p,"手札に戻すキャラ（レベル7以下・MR以外のスリープ状態）",z=>isOpp(p,z)&&z.st==="s"&&lvOf(z)<=7&&!isMR(z));if(!t)return true;
+      const t=await chooseChar(p,"手札に戻すキャラ（レベル7以下・MR以外のスリープ状態）",c1261Ok(p));if(!t)return true;
       const o=opp(p);toHandFromField(t);const [d]=await discard(o,1);
       if(d&&idOf(d)!==idOf(t))await discard(o,1);return true},
-    aiCan:p=>false}]};
+    aiCan:p=>false,
+    forceCan:p=>p.field.length>0&&!!c1261Tgt(p)}]}; // 12/05: 探索の「能力:全部使う」でも、戻せる相手がいるときだけ使う（以前は証拠を表にするだけで空振り）
 DEF["1262"]={...solvedDiscard, // あんた何者や B11099
   abilities:[{label:"裏向きの証拠2つを表に: キャラをAP－3000",turn1:true,can:p=>p.solved&&faceDownEv(p).length>=2,
     run:async p=>{if(!flipEvidence(p,2))return false;const t=await chooseChar(p,"AP－3000するキャラ");if(t)apTurn(t,-3000);return true},
